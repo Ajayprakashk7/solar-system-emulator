@@ -55,6 +55,7 @@ const GENERIC_AVOID_TERMS = [
   'artistic concept',
   'illustration',
   'conceptual',
+  'concept art',
   'rendering',
   'computer generated',
   'simulation',

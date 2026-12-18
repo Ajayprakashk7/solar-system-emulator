@@ -74,7 +74,12 @@ void main(){
     color *= vec3(1.09,.95,.86);
     float d = dot(axis,lightDir);
     float t = -dot(axis,point)/(abs(d)<.001?.001:d);
-    if(t>0.) direct *= 1.-.63*opacityAt(length(point+t*lightDir));
+    // Sample on both sides of the equator so adjacent fragments have
+    // valid texture derivatives. The gap inside the rings is fully clear.
+    float radius = length(point+t*lightDir);
+    float density = opacityAt(radius);
+    float shadow = step(0.,t)*smoothstep(1.12,1.17,radius)*(1.-smoothstep(2.46,2.51,radius));
+    direct *= 1.-.63*density*shadow;
   }
   if(body==3){
     vec2 uv = vec2(10.*local.x+3.*local.z,44.*tex.y+5.*local.z);
