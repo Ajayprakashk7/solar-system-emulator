@@ -12,7 +12,7 @@ const IMAGE_PROFILES: Record<
   { query: string; preferredTerms: string[]; avoidTerms?: string[] }
 > = {
   sun: {
-    query: 'Sun Solar Dynamics Observatory SDO',
+    query: 'Sun SDO',
     preferredTerms: ['solar dynamics observatory', 'sdo', 'sun', 'solar'],
   },
   mercury: {
@@ -24,11 +24,11 @@ const IMAGE_PROFILES: Record<
     preferredTerms: ['magellan', 'venus', 'global', 'planet'],
   },
   earth: {
-    query: 'Earth planet Blue Marble DSCOVR',
+    query: 'Earth Blue Marble',
     preferredTerms: ['earth', 'blue marble', 'dscovr', 'epic', 'full disk'],
   },
   mars: {
-    query: 'Mars planet global Viking MRO',
+    query: 'Mars Viking',
     preferredTerms: ['mars', 'global', 'viking', 'mro', 'mars reconnaissance orbiter'],
   },
   jupiter: {
