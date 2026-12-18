@@ -36,7 +36,7 @@ export default function AsteroidBelt({ asteroidCount = 500 }) {
       rotations[i3] = unitRandom(i, 4) * Math.PI;
       rotations[i3 + 1] = unitRandom(i, 5) * Math.PI;
       rotations[i3 + 2] = unitRandom(i, 6) * Math.PI;
-      scales[i] = MathUtils.lerp(0.002, 0.008, unitRandom(i, 7));
+      scales[i] = MathUtils.lerp(0.006, 0.022, unitRandom(i, 7));
     }
 
     return { positions, rotations, scales };
@@ -72,7 +72,7 @@ export default function AsteroidBelt({ asteroidCount = 500 }) {
     <group ref={groupRef}>
       <instancedMesh ref={meshRef} args={[null, null, asteroidCount]} frustumCulled>
         <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#8B4513" roughness={0.9} metalness={0.1} />
+        <meshStandardMaterial color="#aa9680" roughness={0.9} metalness={0.1} />
       </instancedMesh>
     </group>
   );

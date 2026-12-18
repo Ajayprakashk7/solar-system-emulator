@@ -3,7 +3,7 @@
  * Detects device capabilities and chooses conservative scene defaults.
  */
 
-export const getDeviceCapabilities = () => {
+export const getDeviceCapabilities = (gl) => {
   if (typeof window === 'undefined') {
     return {
       isMobile: false,
@@ -29,10 +29,9 @@ export const getDeviceCapabilities = () => {
   let supportsWebGL2 = false;
 
   try {
-    const canvas = document.createElement('canvas');
-    const webgl2 = canvas.getContext('webgl2');
-    const gl = webgl2 || canvas.getContext('webgl');
-    supportsWebGL2 = Boolean(webgl2);
+    // Reuse the attached renderer. A second WebGL context blocks startup
+    // on software-rendered browsers and costs GPU resources on phones.
+    supportsWebGL2 = Boolean(gl);
 
     if (gl) {
       const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
@@ -69,9 +68,6 @@ export const getDeviceCapabilities = () => {
         gpuTier = 'low';
       }
 
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    } else {
-      gpuTier = 'low';
     }
   } catch {
     gpuTier = 'low';
@@ -142,8 +138,8 @@ const QUALITY_TIERS = {
   },
 };
 
-export const getOptimalSettings = () => {
-  const capabilities = getDeviceCapabilities();
+export const getOptimalSettings = (gl) => {
+  const capabilities = getDeviceCapabilities(gl);
 
   let tier = 'high';
   if (capabilities.isLowEnd) {

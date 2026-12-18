@@ -126,6 +126,14 @@ npm run test:e2e
 
 CI performs the same validation on Node.js 22 and also verifies that the production Docker image builds successfully.
 
+## Viewing modes
+
+The opening portrait shows Saturn. Pick any thumbnail to fly to that body, then use Explore to see measurements, highlighted satellites and NASA imagery. System opens the orbital map. Planet returns to your last selection. Shared links such as `/?body=Earth` open the details directly.
+
+The date control uses UTC. Playback starts at one simulated hour per second. Choose Real time or accelerate up to 30 days per second. The double arrows move one day in either direction. Use the settings menu for orbit paths, names and moons. Sound is synthesized locally and starts muted.
+
+Planet maps come from the original repository. The sky is an illustrative generated star field. The inspection lighting, cloud patterns and shadows are artistic. They do not predict local daylight or weather.
+
 ## Controls
 
 | Action | Desktop | Mobile |
@@ -134,7 +142,7 @@ CI performs the same validation on Node.js 22 and also verifies that the product
 | Rotate view | Click + drag | Swipe |
 | Zoom | Scroll | Pinch |
 | Simulation speed | Speed control | Speed control |
-| Keyboard shortcuts | Supported | — |
+| Keyboard shortcuts | 0–8 select, ←/→ browse, H overview, R reset view, Space play/pause, ↑/↓ speed | — |
 
 Global shortcuts are suspended while modal interfaces are open so background navigation cannot fire accidentally.
 
