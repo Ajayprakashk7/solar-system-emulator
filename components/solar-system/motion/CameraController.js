@@ -1,315 +1,173 @@
-// CameraController.js - responsive, frame-rate independent camera motion and tracking
-'use client';
-
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Vector3 } from 'three';
-import { OrbitControls as DreiOrbitControls } from '@react-three/drei';
-import { useSelectedPlanet } from '../contexts/SelectedPlanetContext';
-import { usePlanetPositions } from '../contexts/PlanetPositionsContext';
-import { useCameraContext } from '../contexts/CameraContext';
-import { useCameraSetup } from '../hooks/useCameraSetup';
+import { MathUtils, Vector3 } from 'three';
+import bodies from '../lib/planetsData';
+import { useSimulationClock } from '../contexts/SimulationClockContext';
+import { setVisualPlanetPosition } from '../lib/orbitalMechanics';
 
-const CAMERA = {
-  // Exponential damping means these values are frame-rate independent. The
-  // previous 1.1 value made planet selection feel sluggish on large jumps.
-  MOVE_SPEED: 2.15,
-  LOOK_SPEED: 4.8,
-  POSITION_EPSILON: 0.1,
-  HOME_POSITION: new Vector3(11, 1, 1),
-  FREE_MIN_DISTANCE: 0.5,
-  ORBIT_CONTROLS: {
-    ROTATE_SPEED: 0.72,
-    ZOOM_SPEED: 0.9,
-    DAMPING_FACTOR: 0.065,
-    MIN_POLAR_ANGLE: Math.PI / 6,
-    MAX_POLAR_ANGLE: Math.PI / 1.5,
-    AUTO_ROTATE_SPEED: 0.32,
-  },
-};
+export const distances = [0, 2.2, 3.65, 5, 6.6, 9.5, 12.3, 14.9, 17.6];
+export const radii = [0.99, 0.22, 0.32, 0.335, 0.25, 0.78, 0.55, 0.44, 0.43];
+const clamp = MathUtils.clamp;
+const zero = new Vector3();
+const scratch = new Vector3();
 
-const DISTANCE_FACTORS = {
-  SUN: {
-    MIN: 1.5,
-    MAX: 10,
-    OFFSET: new Vector3(8, 4, 6),
-    SCALE: 0.4,
-  },
-  JUPITER: {
-    MIN: 1.2,
-    MAX: 5,
-    VERTICAL_OFFSET: 2,
-    DISTANCE_FACTOR: 5,
-  },
-  DEFAULT_PLANET: {
-    MIN: 1.2,
-    MAX: 3,
-    VERTICAL_OFFSET: 1.5,
-    DISTANCE_FACTOR: 3,
-  },
-};
+export function resetView(controls) {
+  Object.assign(controls.current, { yaw: 0, pitch: 0, zoom: 1 });
+}
 
-const _UP_VECTOR = new Vector3(0.3, 0.7, 0.2).normalize();
+export function zoomBy(controls, factor) {
+  controls.current.zoom = clamp(controls.current.zoom * factor, 0.37, 4.5);
+}
 
-const smoothingFactor = (speed, delta) => 1 - Math.exp(-speed * Math.min(delta, 0.1));
-
-const getPlanetPosition = (selectedPlanet, planetPositionsRef, target) => {
-  if (!selectedPlanet) return null;
-
-  if (selectedPlanet.isSun) {
-    return target.set(0, 0, 0);
-  }
-
-  if (selectedPlanet.isMoon && selectedPlanet.position) {
-    return target.set(
-      selectedPlanet.position.x,
-      selectedPlanet.position.y,
-      selectedPlanet.position.z
-    );
-  }
-
-  const currentPosition = planetPositionsRef.current?.[selectedPlanet.name];
-  return currentPosition ? target.fromArray(currentPosition) : null;
-};
-
-const calculateCameraOffset = (
-  planetPosition,
-  selectedPlanet,
-  target,
-  scratch,
-  responsiveMultiplier
-) => {
-  target.set(0, 0, 0).sub(planetPosition).normalize();
-
-  let config;
-  if (selectedPlanet.isMoon) {
-    config = { VERTICAL_OFFSET: 0.3, DISTANCE_FACTOR: 8 };
-  } else if (selectedPlanet.name === 'Jupiter') {
-    config = DISTANCE_FACTORS.JUPITER;
-  } else {
-    config = DISTANCE_FACTORS.DEFAULT_PLANET;
-  }
-
-  scratch.copy(_UP_VECTOR).multiplyScalar(config.VERTICAL_OFFSET);
-
-  return target
-    .multiplyScalar(-1)
-    .add(scratch)
-    .normalize()
-    .multiplyScalar(selectedPlanet.radius * config.DISTANCE_FACTOR * responsiveMultiplier);
-};
-
-export default function CameraController() {
-  useCameraSetup();
-
-  const orbitControlsRef = useRef(null);
-  const invisibleTargetRef = useRef(new Vector3());
-  const introAnimationCompleted = useRef(false);
-  const planetPositionRef = useRef(new Vector3());
-  const targetPositionRef = useRef(new Vector3());
-  const offsetRef = useRef(new Vector3());
-  const scratchRef = useRef(new Vector3());
-  const zeroRef = useRef(new Vector3());
-
-  const { camera, size } = useThree();
-  const [selectedPlanet] = useSelectedPlanet();
-  const { planetPositionsRef } = usePlanetPositions();
-  const { cameraState, setCameraState } = useCameraContext();
-  const homePosition = useRef(CAMERA.HOME_POSITION.clone()).current;
-
-  // Give compact/portrait screens a little more breathing room so a selected
-  // body remains fully visible above the responsive bottom sheet.
-  const responsiveDistanceMultiplier = useMemo(() => {
-    if (size.width < 640) return size.height > size.width ? 1.35 : 1.2;
-    if (size.width < 900) return 1.12;
-    return 1;
-  }, [size.height, size.width]);
-
+function useGestures(controls) {
+  const canvas = useThree((state) => state.gl.domElement);
   useEffect(() => {
-    const controls = orbitControlsRef.current;
-    if (!controls) return;
-
-    controls.target.copy(invisibleTargetRef.current);
-    controls.update();
-    // Drei owns the OrbitControls lifecycle. Manually disposing here can remove
-    // listeners while React Three Fiber still expects the control instance.
-  }, []);
-
-  const updateCameraState = useCallback(
-    (state, controls, delta) => {
-      if (!controls) return;
-
-      const moveFactor = smoothingFactor(CAMERA.MOVE_SPEED, delta);
-      const lookFactor = smoothingFactor(CAMERA.LOOK_SPEED, delta);
-
-      switch (state) {
-        case 'FREE': {
-          if (!controls.enabled) controls.enabled = true;
-          controls.minDistance = CAMERA.FREE_MIN_DISTANCE;
-          controls.maxDistance = Infinity;
-          break;
-        }
-
-        case 'DETAIL_VIEW': {
-          if (!selectedPlanet) return;
-
-          const planetPosition = getPlanetPosition(
-            selectedPlanet,
-            planetPositionsRef,
-            planetPositionRef.current
-          );
-          if (!planetPosition) return;
-
-          if (!controls.enabled) {
-            controls.enabled = true;
-
-            let distanceConfig;
-            if (selectedPlanet.isSun) {
-              distanceConfig = DISTANCE_FACTORS.SUN;
-            } else if (selectedPlanet.isMoon) {
-              distanceConfig = { MIN: 1.5, MAX: 15 };
-            } else if (selectedPlanet.name === 'Jupiter') {
-              distanceConfig = DISTANCE_FACTORS.JUPITER;
-            } else {
-              distanceConfig = DISTANCE_FACTORS.DEFAULT_PLANET;
-            }
-
-            controls.minDistance = Math.max(
-              CAMERA.FREE_MIN_DISTANCE,
-              selectedPlanet.radius * distanceConfig.MIN
-            );
-            controls.maxDistance = Math.max(
-              controls.minDistance * 1.5,
-              selectedPlanet.radius * distanceConfig.MAX * responsiveDistanceMultiplier
-            );
-          }
-
-          controls.target.lerp(planetPosition, lookFactor);
-          invisibleTargetRef.current.copy(controls.target);
-          controls.update();
-          break;
-        }
-
-        case 'INTRO_ANIMATION': {
-          if (introAnimationCompleted.current) return;
-
-          controls.enabled = false;
-          camera.position.lerp(homePosition, moveFactor);
-          camera.lookAt(invisibleTargetRef.current);
-
-          if (camera.position.distanceTo(homePosition) < 0.01) {
-            introAnimationCompleted.current = true;
-            camera.position.copy(homePosition);
-            setCameraState('FREE');
-          }
-          break;
-        }
-
-        case 'MOVING_TO_HOME': {
-          controls.enabled = false;
-          camera.position.lerp(homePosition, moveFactor);
-          invisibleTargetRef.current.lerp(zeroRef.current, moveFactor);
-          camera.lookAt(invisibleTargetRef.current);
-
-          if (
-            camera.position.distanceTo(homePosition) < CAMERA.POSITION_EPSILON &&
-            invisibleTargetRef.current.distanceTo(zeroRef.current) < CAMERA.POSITION_EPSILON
-          ) {
-            camera.position.copy(homePosition);
-            invisibleTargetRef.current.set(0, 0, 0);
-            controls.target.copy(invisibleTargetRef.current);
-            controls.minDistance = CAMERA.FREE_MIN_DISTANCE;
-            controls.maxDistance = Infinity;
-            controls.update();
-            setCameraState('FREE');
-          }
-          break;
-        }
-
-        case 'ZOOMING_IN': {
-          if (!selectedPlanet) return;
-
-          const planetPosition = getPlanetPosition(
-            selectedPlanet,
-            planetPositionsRef,
-            planetPositionRef.current
-          );
-          if (!planetPosition) return;
-
-          controls.enabled = false;
-          const targetPosition = targetPositionRef.current;
-
-          if (selectedPlanet.isSun) {
-            targetPosition
-              .copy(DISTANCE_FACTORS.SUN.OFFSET)
-              .multiplyScalar(
-                selectedPlanet.radius * DISTANCE_FACTORS.SUN.SCALE * responsiveDistanceMultiplier
-              )
-              .add(planetPosition);
-          } else {
-            const offset = calculateCameraOffset(
-              planetPosition,
-              selectedPlanet,
-              offsetRef.current,
-              scratchRef.current,
-              responsiveDistanceMultiplier
-            );
-            targetPosition.copy(planetPosition).add(offset);
-          }
-
-          camera.position.lerp(targetPosition, moveFactor);
-          invisibleTargetRef.current.lerp(planetPosition, lookFactor);
-          camera.lookAt(invisibleTargetRef.current);
-
-          const threshold = Math.max(
-            0.01,
-            selectedPlanet.radius * CAMERA.POSITION_EPSILON
-          );
-          const reachedPosition = camera.position.distanceTo(targetPosition) < threshold;
-          const reachedLookAt =
-            invisibleTargetRef.current.distanceTo(planetPosition) < threshold;
-
-          if (reachedPosition && reachedLookAt) {
-            controls.target.copy(invisibleTargetRef.current);
-            controls.update();
-            setCameraState('DETAIL_VIEW');
-          }
-          break;
-        }
-
-        default:
-          break;
+    const pointers = new Map();
+    const gap = () => {
+      const [a, b] = pointers.values();
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    };
+    function start(e) {
+      pointers.set(e.pointerId, e);
+      canvas.setPointerCapture(e.pointerId);
+    }
+    function move(e) {
+      const old = pointers.get(e.pointerId);
+      if (!old) return;
+      const before = pointers.size === 2 && gap();
+      pointers.set(e.pointerId, e);
+      if (before) zoomBy(controls, gap() / before);
+      else {
+        controls.current.yaw += (e.clientX - old.clientX) * 0.008;
+        controls.current.pitch = clamp(
+          controls.current.pitch + (e.clientY - old.clientY) * 0.006,
+          -1.54,
+          1.24,
+        );
       }
-    },
-    [
-      camera,
-      homePosition,
-      planetPositionsRef,
-      responsiveDistanceMultiplier,
-      selectedPlanet,
-      setCameraState,
-    ]
-  );
+    }
+    function end(e) {
+      pointers.delete(e.pointerId);
+    }
+    function wheel(e) {
+      e.preventDefault();
+      zoomBy(controls, Math.exp(-e.deltaY * 0.0015));
+    }
+    const events = {
+      pointerdown: start,
+      pointermove: move,
+      pointerup: end,
+      pointercancel: end,
+      lostpointercapture: end,
+      wheel,
+    };
+    for (const [name, fn] of Object.entries(events))
+      canvas.addEventListener(name, fn, { passive: false });
+    return () => {
+      for (const [name, fn] of Object.entries(events)) canvas.removeEventListener(name, fn);
+    };
+  }, [canvas, controls]);
+}
 
-  useFrame((_, delta) => {
-    const controls = orbitControlsRef.current;
-    if (controls) updateCameraState(cameraState, controls, delta);
+export default function CameraController({
+  worldRef,
+  objectsRef,
+  guidesRef,
+  labelsRef,
+  controls,
+  body,
+  details,
+  reduced,
+}) {
+  const { currentJulianDateRef } = useSimulationClock();
+  const tracking = useRef({
+    id: body?.id,
+    previous: null,
+    phase: 1,
+    zoom: 1,
+    yaw: 0,
+    pitch: 0,
+    detail: Number(details),
   });
+  useGestures(controls);
 
-  return (
-    <DreiOrbitControls
-      ref={orbitControlsRef}
-      enableZoom
-      enablePan={false}
-      regress
-      rotateSpeed={CAMERA.ORBIT_CONTROLS.ROTATE_SPEED}
-      zoomSpeed={CAMERA.ORBIT_CONTROLS.ZOOM_SPEED}
-      enableDamping
-      dampingFactor={CAMERA.ORBIT_CONTROLS.DAMPING_FACTOR}
-      minPolarAngle={CAMERA.ORBIT_CONTROLS.MIN_POLAR_ANGLE}
-      maxPolarAngle={CAMERA.ORBIT_CONTROLS.MAX_POLAR_ANGLE}
-      autoRotate={cameraState === 'DETAIL_VIEW'}
-      autoRotateSpeed={CAMERA.ORBIT_CONTROLS.AUTO_ROTATE_SPEED}
-    />
-  );
+  useFrame(({ camera, size: { width: w, height: h } }, dt) => {
+    const state = tracking.current;
+    const target = body?.id;
+    if (target !== state.id) {
+      state.previous = state.id;
+      state.id = target;
+      state.phase = 0;
+    }
+    const switching = state.previous != null && target != null;
+    state.phase = reduced
+      ? 1
+      : Math.min(1, state.phase + Math.min(dt, 0.07) / (switching ? 1.14 : 0.84));
+    const outgoing = switching ? state.phase < 0.5 : target == null;
+    const id = outgoing ? state.previous : target;
+    const t = switching ? Math.abs(state.phase * 2 - 1) : outgoing ? 1 - state.phase : state.phase;
+    const close = id == null ? 0 : t * t * (3 - 2 * t);
+    const ease = reduced ? 1 : 1 - Math.exp(-15 * dt);
+    for (const key of ['yaw', 'pitch', 'zoom'])
+      state[key] += (controls.current[key] - state[key]) * ease;
+    state.detail += (Number(details) - state.detail) * ease;
+
+    const mobile = w < 1025 && h > w;
+    const mapZoom = Math.min(w / 39, h / 31);
+    const size = mobile ? Math.min(w * 0.66, h * 0.325) : Math.min(h * 0.665, w * 0.42);
+    const focusZoom = (size / (2 * radii[id ?? 0])) * (1 - state.detail * (mobile ? 0.28 : 0.33));
+    const zoom = mapZoom * Math.pow(focusZoom / mapZoom, close) * state.zoom;
+    const pitch = (mobile ? 1.04 : 0.53) * (1 - close) + 0.19 * close + state.pitch;
+    worldRef.current.rotation.set(pitch, state.yaw, id === 6 ? -0.155 * close : 0, 'ZXY');
+    worldRef.current.updateMatrix();
+    guidesRef.current.visible = close < 0.38;
+    for (const b of bodies) {
+      const group = objectsRef.current[b.id];
+      if (!group) continue;
+      group.visible = close < 0.4 || b.id === id;
+      group.position.fromArray(
+        setVisualPlanetPosition(
+          b.name,
+          currentJulianDateRef.current,
+          distances[b.id],
+          group.userData.coords,
+        ),
+      );
+    }
+    // Pan early while the field is wide, then lock to the moving planet.
+    const anchor = objectsRef.current[id]?.position ?? zero;
+    scratch
+      .copy(anchor)
+      .applyMatrix4(worldRef.current.matrix)
+      .multiplyScalar(1 - Math.pow(1 - close, 5));
+    const x = mobile ? 0 : w * (0.19 + 0.02 * state.detail) * close;
+    const y = mobile
+      ? h * (0.055 + close * (0.22 + 0.015 * state.detail))
+      : h * (0.08 + close * 0.02);
+    camera.position.set(scratch.x - x / zoom, scratch.y - y / zoom, 100);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+
+    const occupied = [];
+    const sunX = w / 2 - camera.position.x * zoom;
+    const sunY = h / 2 + camera.position.y * zoom;
+    for (const b of bodies) {
+      const label = labelsRef.current[b.id];
+      if (!label) continue;
+      scratch.copy(objectsRef.current[b.id].position).applyMatrix4(worldRef.current.matrix);
+      const lx = (scratch.x - camera.position.x) * zoom + w / 2;
+      let ly = h / 2 - (scratch.y - camera.position.y) * zoom + radii[b.id] * zoom + 6;
+      if (b.id && Math.abs(lx - sunX) < zoom + 36 && Math.abs(ly - sunY) < zoom + 22) {
+        ly = Math.min(ly - 2 * radii[b.id] * zoom - 42, sunY - zoom - 32);
+      }
+      for (const [px, py] of occupied) {
+        if (Math.abs(px - lx) < 68 && Math.abs(py - ly) < 22) ly = py + 23;
+      }
+      occupied.push([lx, ly]);
+      label.style.visibility =
+        close < 0.08 && ly < h * 0.78 && ly > 55 && lx > 20 && lx < w - 20 ? 'visible' : 'hidden';
+      label.style.transform = 'translate3d(' + lx + 'px,' + ly + 'px,0) translateX(-50%)';
+    }
+  }, -50);
+  return null;
 }

@@ -4,7 +4,6 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { Color, TextureLoader, Vector3 } from 'three';
-import { useSpeedControlActions } from '../contexts/SpeedControlContext';
 import { useSelectedPlanet } from '../contexts/SelectedPlanetContext';
 import { useCameraContext } from '../contexts/CameraContext';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
@@ -75,7 +74,6 @@ const MoonMesh = memo(function MoonMesh({
   planetData,
   sphereSegments,
 }) {
-  const { overrideSpeedFactor } = useSpeedControlActions();
   const { currentJulianDateRef } = useSimulationClock();
   const [selectedPlanet, setSelectedPlanet] = useSelectedPlanet();
   const { setCameraState } = useCameraContext();
@@ -116,10 +114,9 @@ const MoonMesh = memo(function MoonMesh({
       };
 
       setSelectedPlanet(moonSelection);
-      overrideSpeedFactor();
-      setCameraState('ZOOMING_IN');
+      setCameraState('DETAIL_VIEW');
     },
-    [moon, overrideSpeedFactor, planetData, planetName, setCameraState, setSelectedPlanet]
+    [moon, planetData, planetName, setCameraState, setSelectedPlanet]
   );
 
   useFrame(() => {

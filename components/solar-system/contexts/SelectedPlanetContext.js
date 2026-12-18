@@ -1,6 +1,7 @@
 // SelectedPlanetContext.js - supports both planets and moons
 'use client';
 
+import bodies from '../lib/planetsData';
 import React, { createContext, useContext, useMemo, useState } from 'react';
 
 const SelectedPlanetContext = createContext(undefined);
@@ -14,15 +15,11 @@ export const useSelectedPlanet = () => {
 };
 
 export const SelectedPlanetProvider = ({ children }) => {
-  const [selectedPlanet, setSelectedPlanet] = useState(null);
-  const value = useMemo(
-    () => [selectedPlanet, setSelectedPlanet],
-    [selectedPlanet]
-  );
+  const [selectedPlanet, setSelectedPlanet] = useState(() => {
+    const name = new URLSearchParams(window.location.search).get('body')?.trim().toLowerCase();
+    return bodies.find((b) => b.name.toLowerCase() === name) ?? bodies[6];
+  });
+  const value = useMemo(() => [selectedPlanet, setSelectedPlanet], [selectedPlanet]);
 
-  return (
-    <SelectedPlanetContext.Provider value={value}>
-      {children}
-    </SelectedPlanetContext.Provider>
-  );
+  return <SelectedPlanetContext.Provider value={value}>{children}</SelectedPlanetContext.Provider>;
 };

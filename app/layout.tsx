@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import '@fontsource-variable/dm-sans/index.css';
 import './globals.css';
+import './explorer.css';
 import { env } from '@/lib/env';
 import { ErrorBoundary } from '@/lib/error-handler';
 
-const inter = Inter({ subsets: ['latin'], display: 'swap' });
 const siteUrl = 'https://solar-system.ajayprakash.dev';
 
 if (typeof window === 'undefined') {
@@ -73,7 +73,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.className} bg-black text-white antialiased`}>
+      <body className="bg-black text-white antialiased">
         <ErrorBoundary>
           <a href="#main-content" className="skip-to-main">
             Skip to main content

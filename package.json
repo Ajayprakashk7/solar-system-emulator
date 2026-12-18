@@ -25,17 +25,19 @@
     "repo:harden:apply": "bash scripts/harden-repository-settings.sh --apply"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "@vercel/analytics": "^1.5.0",
     "@vercel/speed-insights": "^1.2.0",
     "framer-motion": "^12.43.0",
     "lru-cache": "^11.5.3",
-    "next": "16.4.0",
+    "lucide-react": "^1.94.0",
+    "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "three": "^0.186.1",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

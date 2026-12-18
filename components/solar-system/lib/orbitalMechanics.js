@@ -9,10 +9,8 @@ export const J2000_JULIAN_DATE = 2451545.0;
 export const JULIAN_CENTURY_DAYS = 36525;
 export const MS_PER_DAY = 86_400_000;
 
-// Preserve the previous app's useful visual pacing while making every body's
-// motion share one physical simulation clock. At 1x, an Earth year takes about
-// 62.8 real seconds; relative orbital and rotational periods remain physical.
-export const SIMULATION_DAYS_PER_SECOND = 365.25 / (Math.PI * 2 / 0.1);
+// The UI expresses playback speed in simulated hours per real second.
+export const SIMULATION_DAYS_PER_SECOND = 1 / 24;
 
 const DEG_TO_RAD = Math.PI / 180;
 const TWO_PI = Math.PI * 2;

@@ -1,204 +1,294 @@
-// SolarSystem.js
 'use client';
 
-import { Component, Suspense, useCallback, useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { AdaptiveDpr } from '@react-three/drei';
-import planetsData from './lib/planetsData';
-import SceneBackground from './SceneBackground';
-import Sun from './celestial/Sun';
-import Planet from './celestial/Planets';
-import AsteroidBelt from './celestial/AsteroidBelt';
-import CosmicDust from './celestial/CosmicDust';
-import { getOptimalSettings } from './utils/performanceOptimizer';
-import CameraController from './motion/CameraController';
-import SimulationClock from './motion/SimulationClock';
-import PlanetMenu from './ui/PlanetMenu';
-import SpeedControl from './ui/SpeedControl';
-import ExitButton from './ui/ExitButton';
-import PlanetDetail from './ui/PlanetDetailBoundary';
-import ControlMenu from './ui/ControlMenu';
-import KeyboardHandler from './ui/KeyboardHandler';
-import MobileInstructions from './ui/MobileInstructions';
-import DeepLinkHandler from './ui/DeepLinkHandler';
-import SceneLighting from './SceneLighting';
-import IntroText from './ui/IntroText';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Maximize,
+  Minimize,
+  Minus,
+  Orbit,
+  Plus,
+  RotateCcw,
+  Settings,
+  X,
+} from 'lucide-react';
+import bodies from './lib/planetsData';
+import Orrery from './Orrery';
+import { resetView, zoomBy } from './motion/CameraController';
 import SolarSystemProviders from './SolarSystemProviders';
-import { Scene3DErrorBoundary } from './Scene3DErrorBoundary';
-import { renderLogger } from '../../lib/logger';
+import { useCameraContext } from './contexts/CameraContext';
+import { useSelectedPlanet } from './contexts/SelectedPlanetContext';
+import { useSpeedControl } from './contexts/SpeedControlContext';
+import PlanetDetail from './ui/PlanetDetailBoundary';
+import Sound from './ui/Sound';
+import Playback, { rates } from './ui/Playback';
 
-class SolarSystemErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
+const captions = [
+  'At the heart of our solar system, a star that powers life on Earth.',
+  'The smallest planet races around the Sun in just 88 Earth days.',
+  'Beneath a thick blanket of clouds lies the hottest surface of any planet.',
+  'Our ocean world, wrapped in a thin atmosphere that sustains life.',
+  'Iron minerals give the Red Planet its distinctive rusty hue.',
+  'The largest planet in our solar system, home to the Great Red Spot.',
+  'A gas giant famed for its spectacular rings, a vast system of ice and rock particles.',
+  'A pale blue ice giant that spins almost entirely on its side.',
+  'The outermost planet, a blue world swept by powerful winds.',
+];
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error, errorInfo) {
-    renderLogger.error('Solar System Error:', error, errorInfo);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex h-full w-full items-center justify-center bg-black px-6 py-10">
-          <div className="mx-auto max-w-sm text-center" role="alert">
-            <div
-              aria-hidden="true"
-              className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border border-white/15"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-white/75" />
-            </div>
-            <p className="space-kicker">Rendering interrupted</p>
-            <h2 className="mt-2 text-2xl font-light tracking-[-0.03em] text-white">
-              The orbital scene stopped
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-white/45">
-              The browser could not continue the 3D session. Reload the scene to start again.
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="space-control mt-6 px-5"
-            >
-              Reload scene
-            </button>
-            {this.state.error?.message && (
-              <p className="mt-5 break-words text-[10px] leading-relaxed text-white/25">
-                {this.state.error.message}
-              </p>
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
+function Mark({ logo = false }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 54 34"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={logo ? 1.15 : 1.8}
+    >
+      <g transform="rotate(-24 27 17)">
+        <ellipse cx="27" cy="17" rx="26" ry={logo ? 12 : 5} />
+        {logo ? (
+          <>
+            <ellipse cx="27" cy="17" rx="15" ry="7" />
+            <circle cx="27" cy="17" r="2" fill="currentColor" />
+            <circle cx="49" cy="23" r="2.7" fill="currentColor" />
+          </>
+        ) : (
+          <circle cx="27" cy="17" r="13" />
+        )}
+      </g>
+    </svg>
+  );
 }
 
-function CanvasLoader() {
+function Explorer() {
+  const [selected, select] = useSelectedPlanet();
+  const { cameraState, setCameraState } = useCameraContext();
+  const details = cameraState === 'DETAIL_VIEW';
+  const body = selected?.parentPlanetData ?? selected;
+  const last = useRef(body ?? bodies[6]);
+  const controls = useRef({ yaw: 0, pitch: 0, zoom: 1 });
+  const labelsRef = useRef([]);
+  const dock = useRef();
+  const [menu, setMenu] = useState(null);
+  const [full, setFull] = useState(false);
+  const [options, configure] = useState({ paths: true, names: true, showSatellites: false });
+  const [reduced, setReduced] = useState(
+    () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const { speedFactor, setSpeedFactor, restoreSpeedFactor } = useSpeedControl();
+  const toggle = (name) => setMenu((open) => (open === name ? null : name));
+  const pick = useCallback(
+    (planet, expand = false) => {
+      if (planet) last.current = planet;
+      select(planet);
+      resetView(controls);
+      setMenu(null);
+      setCameraState(expand ? 'DETAIL_VIEW' : planet ? 'PORTRAIT' : 'SYSTEM');
+      const url = new URL(window.location.href);
+      if (planet) url.searchParams.set('body', planet.name);
+      else url.searchParams.delete('body');
+      history.replaceState(null, '', url);
+    },
+    [select, setCameraState],
+  );
+
+  useEffect(() => {
+    const el = dock.current?.querySelector('[aria-pressed=true]');
+    if (el)
+      el.scrollIntoView({
+        block: 'nearest',
+        inline: 'center',
+        behavior: reduced ? 'instant' : 'smooth',
+      });
+  }, [body, details, reduced]);
+  useEffect(() => {
+    const query = matchMedia('(prefers-reduced-motion: reduce)');
+    const motion = () => setReduced(query.matches);
+    const fullscreen = () => setFull(!!document.fullscreenElement);
+    function close(e) {
+      if (!e.target.closest('.popup,.date,.transport,.tools')) setMenu(null);
+    }
+    function key(e) {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector('[aria-modal=true]')
+      )
+        return;
+      if (e.key === 'Escape' && menu) {
+        setMenu(null);
+        return;
+      }
+      if (e.target.matches('input,select,textarea')) return;
+      if (/^[0-8]$/.test(e.key)) pick(bodies[Number(e.key)]);
+      else if (['Home', 'h', 'H', 'Escape'].includes(e.key)) pick(null);
+      else if (e.key === ' ' && !e.target.closest('button')) {
+        if (speedFactor) setSpeedFactor(0);
+        else restoreSpeedFactor();
+      } else if (e.key === 'r' || e.key === 'R') resetView(controls);
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
+        pick(bodies[((body?.id ?? 0) + (e.key === 'ArrowRight' ? 1 : 8)) % 9]);
+      else if (['ArrowUp', 'ArrowDown', '=', '-', '+'].includes(e.key)) {
+        const next =
+          rates.findIndex(([value]) => value === speedFactor) +
+          (['ArrowDown', '-'].includes(e.key) ? -1 : 1);
+        setSpeedFactor(rates[Math.min(rates.length - 1, Math.max(0, next))][0]);
+      } else return;
+      e.preventDefault();
+    }
+    window.addEventListener('keydown', key);
+    document.addEventListener('fullscreenchange', fullscreen);
+    document.addEventListener('pointerdown', close);
+    query.addEventListener('change', motion);
+    return () => {
+      window.removeEventListener('keydown', key);
+      document.removeEventListener('fullscreenchange', fullscreen);
+      document.removeEventListener('pointerdown', close);
+      query.removeEventListener('change', motion);
+    };
+  }, [body, menu, pick, restoreSpeedFactor, setSpeedFactor, speedFactor]);
+
   return (
-    <div
-      className="absolute inset-0 z-10 flex items-center justify-center bg-black"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="text-center">
-        <div className="relative mx-auto mb-4 h-11 w-11" aria-hidden="true">
-          <div className="absolute inset-[7px] rounded-full border border-white/10" />
-          <div className="orbit-loader absolute inset-0 rounded-full border border-transparent border-t-white/45">
-            <span className="absolute -top-[2px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white/75" />
-          </div>
-          <span className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80" />
+    <div className={'explorer ' + (body ? 'portrait' : 'system') + (details ? ' detail' : '')}>
+      <Orrery {...options} {...{ body, details, pick, labelsRef, controls, reduced }} />
+      {!body &&
+        options.names &&
+        bodies.map((b) => (
+          <button
+            key={b.id}
+            className="marker"
+            ref={(el) => {
+              labelsRef.current[b.id] = el;
+            }}
+            onClick={() => pick(b)}
+          >
+            {b.name}
+          </button>
+        ))}
+      <header className="mast">
+        <button className="brand" aria-label="Solar System overview" onClick={() => pick(null)}>
+          <Mark logo />
+          <span>Solar System</span>
+        </button>
+        <div className="modes">
+          <button onClick={() => pick(null)} aria-pressed={!body}>
+            <Orbit />
+            System
+          </button>
+          <button onClick={() => pick(last.current)} aria-pressed={!!body}>
+            <Mark />
+            Planet
+          </button>
         </div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
-          Loading orbital scene
-        </p>
+        <div className="tools">
+          <Sound />
+          <button
+            aria-label="View settings"
+            title="View settings"
+            aria-expanded={menu === 'settings'}
+            onClick={() => toggle('settings')}
+          >
+            <Settings />
+          </button>
+          {document.fullscreenEnabled && (
+            <button
+              aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}
+              title="Toggle fullscreen"
+              onClick={() =>
+                full ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+              }
+            >
+              {full ? <Minimize /> : <Maximize />}
+            </button>
+          )}
+          {menu === 'settings' && (
+            <section className="popup">
+              <h2>View settings</h2>
+              {Object.entries({
+                paths: 'Orbit paths in System',
+                names: 'Names in System',
+                showSatellites: 'Moons in Planet',
+              }).map(([key, title]) => (
+                <label key={key}>
+                  {title}
+                  <input
+                    type="checkbox"
+                    checked={options[key]}
+                    onChange={() => configure({ ...options, [key]: !options[key] })}
+                  />
+                </label>
+              ))}
+              <p>Sizes and distances are compressed. Planet lighting is set for viewing.</p>
+              <p>0–8 select a body · H opens System · R resets the camera · Space pauses time</p>
+            </section>
+          )}
+        </div>
+      </header>
+      {body && !details && (
+        <section key={body.id} className="caption" aria-live="polite">
+          <div className="kind">
+            {String(body.id).padStart(2, '0')} <span>/</span>{' '}
+            {body.isSun ? 'Star' : body.displayStats.classification}
+          </div>
+          <h1>{body.name}</h1>
+          <p>{captions[body.id]}</p>
+          <button onClick={() => pick(body, true)}>
+            Explore {body.name}
+            <ArrowUpRight />
+          </button>
+        </section>
+      )}
+      <div className="zoom">
+        <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(controls, 1.25)}>
+          <Plus />
+        </button>
+        <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(controls, 0.8)}>
+          <Minus />
+        </button>
+        <button aria-label="Reset camera" title="Reset camera" onClick={() => resetView(controls)}>
+          <RotateCcw />
+        </button>
       </div>
+      {!details && (
+        <nav className="dock" aria-label="Celestial bodies" ref={dock}>
+          {bodies.map((b) => (
+            <button
+              key={b.id}
+              aria-label={b === body ? 'Selected ' + b.name : 'Explore ' + b.name}
+              aria-pressed={b === body}
+              onClick={() => pick(b, b === body)}
+            >
+              <span className="thumb" data-body={b.name}>
+                <span style={{ backgroundImage: 'url(' + b.texturePath + ')' }} />
+              </span>
+              {b.name}
+            </button>
+          ))}
+        </nav>
+      )}
+      <Playback menu={menu} toggle={toggle} />
+      {details && (
+        <>
+          <PlanetDetail />
+          <button
+            className="leave"
+            onClick={() => pick(null)}
+            aria-label={'Close ' + selected.name + ' and return to the Solar System overview'}
+          >
+            <X />
+          </button>
+        </>
+      )}
     </div>
   );
 }
 
-const planets = planetsData.filter((planet) => !planet.isSun);
-const sunRadius = planetsData.find((planet) => planet.isSun)?.radius || 1;
-
 export default function SolarSystem() {
-  const settings = useMemo(() => getOptimalSettings(), []);
-
-  const glConfig = useMemo(
-    () => ({
-      antialias: settings.antialias,
-      alpha: false,
-      powerPreference: settings.powerPreference,
-      preserveDrawingBuffer: false,
-      stencil: false,
-      depth: true,
-      logarithmicDepthBuffer: false,
-    }),
-    [settings.antialias, settings.powerPreference]
-  );
-
-  const handleCreated = useCallback(({ gl }) => {
-    gl.setClearColor('#000000', 1);
-    gl.toneMapping = 0;
-    gl.toneMappingExposure = 1;
-  }, []);
-
   return (
-    <SolarSystemErrorBoundary>
-      <SolarSystemProviders>
-        <main className="relative h-full w-full overflow-hidden bg-black">
-          <Suspense fallback={<CanvasLoader />}>
-            <Scene3DErrorBoundary>
-              <Canvas
-                camera={{ position: [-100, 0, 100], fov: 75 }}
-                shadows={settings.shadows}
-                dpr={[1, settings.pixelRatio]}
-                gl={glConfig}
-                performance={{ min: 0.65, max: 1, debounce: 300 }}
-                flat
-                onCreated={handleCreated}
-              >
-                <AdaptiveDpr />
-                <SimulationClock />
-                <CameraController />
-
-                {/* Stream independent texture groups so one slow asset no longer
-                    blocks the entire Solar System from becoming interactive. */}
-                <Suspense fallback={null}>
-                  <SceneBackground texturePath="/images/background/stars_8k.webp" />
-                </Suspense>
-
-                <SceneLighting maxLights={settings.maxLights} />
-
-                <Suspense fallback={null}>
-                  <Sun
-                    position={[0, 0, 0]}
-                    radius={sunRadius}
-                    sphereSegments={Math.max(settings.sphereSegments, 24)}
-                    shadows={settings.shadows}
-                    shadowMapSize={settings.shadowMapSize}
-                  />
-                </Suspense>
-
-                <AsteroidBelt asteroidCount={settings.asteroidCount} />
-                <CosmicDust particleCount={settings.particleCount} />
-
-                {planets.map((planet) => (
-                  <Suspense key={planet.id} fallback={null}>
-                    <Planet
-                      id={planet.id}
-                      name={planet.name}
-                      texturePath={planet.texturePath}
-                      position={planet.position}
-                      radius={planet.radius}
-                      tilt={planet.tilt}
-                      moons={planet.moons}
-                      rings={planet.rings}
-                      sphereSegments={settings.sphereSegments}
-                      shadows={settings.shadows}
-                    />
-                  </Suspense>
-                ))}
-              </Canvas>
-            </Scene3DErrorBoundary>
-          </Suspense>
-
-          <DeepLinkHandler />
-          <PlanetMenu planets={planetsData} />
-          <SpeedControl />
-          <ExitButton />
-          <KeyboardHandler />
-          <MobileInstructions />
-          <PlanetDetail />
-          <ControlMenu />
-          <IntroText />
-        </main>
-      </SolarSystemProviders>
-    </SolarSystemErrorBoundary>
+    <SolarSystemProviders>
+      <Explorer />
+    </SolarSystemProviders>
   );
 }

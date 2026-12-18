@@ -76,7 +76,7 @@ export const nasaQuerySchema = z.object({
  * Validation schema for rover names
  */
 export const roverNameSchema = z.enum(['curiosity', 'opportunity', 'spirit', 'perseverance'], {
-  errorMap: () => ({ message: 'Invalid rover name' })
+  error: 'Invalid rover name'
 });
 
 /**
@@ -90,13 +90,13 @@ export const solSchema = z.number()
 /**
  * Helper function to validate and sanitize input
  */
-export function validateInput<T>(schema: z.ZodSchema<T>, data: unknown): { success: true; data: T } | { success: false; error: string } {
+export function validateInput<T>(schema: z.ZodType<T>, data: unknown): { success: true; data: T } | { success: false; error: string } {
   const result = schema.safeParse(data);
   
   if (result.success) {
     return { success: true, data: result.data };
   }
   
-  const errorMessage = result.error.errors[0]?.message || 'Validation failed';
+  const errorMessage = result.error.issues[0]?.message || 'Validation failed';
   return { success: false, error: errorMessage };
 }
