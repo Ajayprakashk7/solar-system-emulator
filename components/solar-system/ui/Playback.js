@@ -20,22 +20,24 @@ const format = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const fromJulian = (day) => new Date((day - 2440587.5) * MS_PER_DAY);
+
 export default function Playback({ menu, toggle }) {
   const { initialJulianDate, currentJulianDateRef: clockRef } = useSimulationClock();
   const { speedFactor, setSpeedFactor, restoreSpeedFactor } = useSpeedControl();
-  const [date, setDate] = useState(() => new Date((initialJulianDate - 2440587.5) * MS_PER_DAY));
+  const [date, setDate] = useState(() => fromJulian(initialJulianDate));
   const [input, setInput] = useState('');
   const paused = speedFactor === 0;
   useEffect(() => {
     const timer = setInterval(
-      () => setDate(new Date((clockRef.current - 2440587.5) * MS_PER_DAY)),
+      () => setDate(fromJulian(clockRef.current)),
       250,
     );
     return () => clearInterval(timer);
   }, [clockRef]);
-  function seek(value) {
-    clockRef.current = dateToJulianDate(value);
-    setDate(value);
+  function seek(day) {
+    clockRef.current = day;
+    setDate(fromJulian(day));
     toggle(null);
   }
   return (
@@ -43,7 +45,7 @@ export default function Playback({ menu, toggle }) {
       <div className="date">
         <button
           onClick={() => {
-            setInput(date.toISOString().slice(0, 10));
+            setInput(fromJulian(clockRef.current).toISOString().slice(0, 10));
             toggle('date');
           }}
           aria-label="Set simulation date"
@@ -58,7 +60,7 @@ export default function Playback({ menu, toggle }) {
             className="popup"
             onSubmit={(e) => {
               e.preventDefault();
-              seek(new Date(input));
+              seek(dateToJulianDate(new Date(input)));
             }}
           >
             <label>
@@ -73,7 +75,7 @@ export default function Playback({ menu, toggle }) {
               />
             </label>
             <div>
-              <button type="button" onClick={() => seek(new Date())}>
+              <button type="button" onClick={() => seek(dateToJulianDate(new Date()))}>
                 Today
               </button>
               <button>Go to date</button>
@@ -85,7 +87,7 @@ export default function Playback({ menu, toggle }) {
         <button
           aria-label="Back one day"
           title="Back one day"
-          onClick={() => seek(new Date(date.getTime() - MS_PER_DAY))}
+          onClick={() => seek(clockRef.current - 1)}
         >
           <Rewind />
         </button>
@@ -99,7 +101,7 @@ export default function Playback({ menu, toggle }) {
         <button
           aria-label="Forward one day"
           title="Forward one day"
-          onClick={() => seek(new Date(date.getTime() + MS_PER_DAY))}
+          onClick={() => seek(clockRef.current + 1)}
         >
           <FastForward />
         </button>

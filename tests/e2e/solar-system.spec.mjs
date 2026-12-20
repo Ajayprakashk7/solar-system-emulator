@@ -110,3 +110,36 @@ test('UTC date, day stepping and speed survive navigation', async ({ page }) => 
   await button('Play simulation').click();
   await expect(button('Simulation speed')).toHaveText('7 d/s');
 });
+
+test('day buttons step from the live clock between display refreshes', async ({ page }) => {
+  const start = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.goto('/');
+  const button = name => page.getByRole('button', { name, exact: true });
+  const date = button('Set simulation date');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  await button('Simulation speed').click();
+  await button('30 d/s').click();
+
+  // Start just after the date label refreshes, then advance eight frames (3.84 days).
+  const original = await date.textContent();
+  for (let i = 0; i < 32 && await date.textContent() === original; i++) {
+    await page.clock.runFor(16);
+  }
+  const snapshot = await date.textContent();
+  expect(snapshot).not.toBe(original);
+  await page.clock.runFor(128);
+  await expect(date).toHaveText(snapshot);
+  await button('Forward one day').click();
+  await button('Pause simulation').click();
+  await page.clock.runFor(256);
+  // The label includes a hidden UTC time on mobile. Compare absolute UTC times.
+  const timestamp = text => Date.parse(text.replace(/(\d{4})(\d{2}:)/, '$1 $2'));
+  const after = timestamp(await date.textContent());
+  const lagDays = (after - timestamp(snapshot)) / 86_400_000;
+  expect(lagDays).toBeGreaterThan(4);
+  expect(lagDays).toBeLessThan(6);
+  await button('Back one day').click();
+  expect(after - timestamp(await date.textContent())).toBe(86_400_000);
+});
