@@ -1,0 +1,57 @@
+// Search outward from the planet only when the four closest positions are occupied.
+const offsets = [];
+for (let dx = -80; dx <= 80; dx += 10) {
+  for (let dy = -70; dy <= 70; dy += 10) {
+    if (Math.hypot(dx, dy) <= 80) offsets.push([dx, dy]);
+  }
+}
+offsets.sort(([x, y], [u, v]) => x * x + y * y - u * u - v * v);
+
+function positionName(label, x, y, r, half, cx, cy) {
+  const dx = x - cx,
+    dy = y - cy;
+  const edge = Math.min(half / Math.abs(dx), 12 / Math.abs(dy));
+  const line = Math.hypot(dx, dy) * (1 - edge) - r - 2;
+  label.style.transform = 'translate3d(' + (cx - half) + 'px,' + (cy - 12) + 'px,0)';
+  label.style.setProperty('--length', (line < 6 ? 0 : line) + 'px');
+  if (line >= 6) {
+    label.style.setProperty('--angle', Math.atan2(dy, dx) + 'rad');
+    label.style.setProperty('--start', Math.hypot(dx, dy) * edge + 'px');
+  }
+}
+
+// Place the harder-to-fit inner names first. Read layout before updating any styles.
+export function placeLabels(labels, positions, w, h, mobile, close) {
+  const widths = labels.map((label) => (label?.offsetWidth ?? 0) / 2);
+  const top = mobile ? (w <= 600 && h >= 780 ? 140 : 110) : Math.max(54, h * 0.105);
+  const bottom = mobile ? h - (h <= 700 ? 170 : 213) : Math.min(h * 0.746, h - 0.12 * h - 67);
+  const occupied = [];
+  labels.forEach((label, i) => {
+    if (!label) return;
+    const { x, y, r } = positions[i];
+    const half = widths[i];
+    function tryOffset([dx, dy]) {
+      const cx = Math.min(w - half - 6, Math.max(half + 6, x + dx));
+      const cy = y + dy;
+      if (cy - 12 < top || cy + 12 > bottom) return false;
+      if (!mobile && cx - half < 0.026 * w + 135 && cy < Math.max(55, h * 0.12) + 135) return false;
+      if (!mobile && cx + half > 0.974 * w - 54 && cy > h * 0.62 - 155) return false;
+      if (occupied.some((p) => Math.abs(cx - p.x) < half + p.half + 3 && Math.abs(cy - p.y) < 27))
+        return false;
+      if (positions.some((p) => Math.abs(cx - p.x) < half + p.r + 2 && Math.abs(cy - p.y) < 14 + p.r))
+        return false;
+      occupied.push({ x: cx, y: cy, half });
+      positionName(label, x, y, r, half, cx, cy);
+      return true;
+    }
+    const onscreen = close < 0.08 && x >= 0 && x <= w && y >= top && y <= bottom;
+    const placed =
+      onscreen &&
+      (tryOffset([0, r + 16]) ||
+        tryOffset([0, -r - 16]) ||
+        tryOffset([half + r + 5, 0]) ||
+        tryOffset([-half - r - 5, 0]) ||
+        offsets.some(tryOffset));
+    label.style.visibility = placed ? 'visible' : 'hidden';
+  });
+}

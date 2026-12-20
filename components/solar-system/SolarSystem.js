@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
+  Focus,
+  ScanEye,
+  Rotate3D,
   Maximize,
   Minimize,
   Minus,
@@ -14,13 +17,13 @@ import {
 } from 'lucide-react';
 import bodies from './lib/planetsData';
 import Orrery from './Orrery';
-import { resetView, zoomBy } from './motion/CameraController';
+import { defaultView, resetView, zoomBy } from './motion/CameraController';
 import SolarSystemProviders from './SolarSystemProviders';
 import { useCameraContext } from './contexts/CameraContext';
 import { useSelectedPlanet } from './contexts/SelectedPlanetContext';
 import { useSpeedControl } from './contexts/SpeedControlContext';
 import PlanetDetail from './ui/PlanetDetailBoundary';
-import Sound from './ui/Sound';
+import Sound, { SoundCredits } from './ui/Sound';
 import Playback, { rates } from './ui/Playback';
 
 const captions = [
@@ -66,7 +69,12 @@ function Explorer() {
   const details = cameraState === 'DETAIL_VIEW';
   const body = selected?.parentPlanetData ?? selected;
   const last = useRef(body ?? bodies[6]);
-  const controls = useRef({ yaw: 0, pitch: 0, zoom: 1 });
+  const controls = useRef({ ...defaultView });
+  const [rotating, setRotating] = useState(false);
+  const reset = useCallback(() => {
+    resetView(controls);
+    setRotating(false);
+  }, []);
   const labelsRef = useRef([]);
   const dock = useRef();
   const [menu, setMenu] = useState(null);
@@ -81,7 +89,7 @@ function Explorer() {
     (planet, expand = false) => {
       if (planet) last.current = planet;
       select(planet);
-      resetView(controls);
+      reset();
       setMenu(null);
       setCameraState(expand ? 'DETAIL_VIEW' : planet ? 'PORTRAIT' : 'SYSTEM');
       const url = new URL(window.location.href);
@@ -89,17 +97,23 @@ function Explorer() {
       else url.searchParams.delete('body');
       history.replaceState(null, '', url);
     },
-    [select, setCameraState],
+    [select, setCameraState, reset],
   );
 
   useEffect(() => {
-    const el = dock.current?.querySelector('[aria-pressed=true]');
-    if (el)
-      el.scrollIntoView({
-        block: 'nearest',
-        inline: 'center',
-        behavior: reduced ? 'instant' : 'smooth',
+    const strip = dock.current;
+    const el = strip?.querySelector('[aria-pressed=true]');
+    if (!el) return;
+    // Only scroll the thumbnail strip. scrollIntoView also moves clipped ancestors.
+    const center = (behavior) =>
+      strip.scrollTo({
+        left: el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2,
+        behavior,
       });
+    center(reduced ? 'instant' : 'smooth');
+    const resize = () => center('instant');
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
   }, [body, details, reduced]);
   useEffect(() => {
     const query = matchMedia('(prefers-reduced-motion: reduce)');
@@ -127,7 +141,7 @@ function Explorer() {
       else if (e.key === ' ' && !e.target.closest('button')) {
         if (speedFactor) setSpeedFactor(0);
         else restoreSpeedFactor();
-      } else if (e.key === 'r' || e.key === 'R') resetView(controls);
+      } else if (e.key === 'r' || e.key === 'R') reset();
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
         pick(bodies[((body?.id ?? 0) + (e.key === 'ArrowRight' ? 1 : 8)) % 9]);
       else if (['ArrowUp', 'ArrowDown', '=', '-', '+'].includes(e.key)) {
@@ -148,11 +162,11 @@ function Explorer() {
       document.removeEventListener('pointerdown', close);
       query.removeEventListener('change', motion);
     };
-  }, [body, menu, pick, restoreSpeedFactor, setSpeedFactor, speedFactor]);
+  }, [body, menu, pick, reset, restoreSpeedFactor, setSpeedFactor, speedFactor]);
 
   return (
     <div className={'explorer ' + (body ? 'portrait' : 'system') + (details ? ' detail' : '')}>
-      <Orrery {...options} {...{ body, details, pick, labelsRef, controls, reduced }} />
+      <Orrery {...options} {...{ body, details, pick, labelsRef, controls, reduced, rotating }} />
       {!body &&
         options.names &&
         bodies.map((b) => (
@@ -183,7 +197,7 @@ function Explorer() {
           </button>
         </div>
         <div className="tools">
-          <Sound />
+          <Sound body={body} />
           <button
             aria-label="View settings"
             title="View settings"
@@ -220,6 +234,11 @@ function Explorer() {
                   />
                 </label>
               ))}
+              <SoundCredits body={body} />
+              <p>
+                Drag to orbit. In System, pinch to zoom and slide two fingers to pan. On desktop, use
+                Shift + drag to pan.
+              </p>
               <p>Sizes and distances are compressed. Planet lighting is set for viewing.</p>
               <p>0–8 select a body · H opens System · R resets the camera · Space pauses time</p>
             </section>
@@ -240,6 +259,33 @@ function Explorer() {
           </button>
         </section>
       )}
+      {!body && (
+        <div className="views" role="group" aria-label="System camera">
+          <button
+            onClick={() => {
+              reset();
+              controls.current.zoom = 2.25;
+            }}
+          >
+            <Focus />
+            Inner planets
+          </button>
+          <button
+            onClick={() => {
+              reset();
+              controls.current.overhead = 1;
+            }}
+          >
+            <ScanEye />
+            Top view
+          </button>
+          <button aria-pressed={rotating} onClick={() => setRotating(!rotating)}>
+            <Rotate3D />
+            Auto orbit
+          </button>
+          <small>Drag to orbit · Pinch to zoom · Two fingers to pan</small>
+        </div>
+      )}
       <div className="zoom">
         <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(controls, 1.25)}>
           <Plus />
@@ -247,7 +293,7 @@ function Explorer() {
         <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(controls, 0.8)}>
           <Minus />
         </button>
-        <button aria-label="Reset camera" title="Reset camera" onClick={() => resetView(controls)}>
+        <button aria-label="Reset camera" title="Reset camera" onClick={reset}>
           <RotateCcw />
         </button>
       </div>

@@ -7,9 +7,9 @@ body {
   --foot: clamp(54px, 8dvh, 86px);
   --disc: min(7.3vw, 10.9dvh);
   position: relative;
-  height: 100%;
+  height: 100dvh;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   background: #010103 url('/images/background/dust.webp') center/cover;
   font-size: clamp(14px, 1.14vw, 21px);
   font-weight: 450;
@@ -445,6 +445,76 @@ body {
 .date .popup button:last-child {
   color: var(--orange);
 }
+
+.views {
+  position: absolute;
+  z-index: 3;
+  top: max(80px, 12dvh);
+  left: 2.6vw;
+  display: grid;
+  gap: 6px;
+}
+.views button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  min-height: 36px;
+  border-radius: 30px;
+  border: 1px solid #fff3;
+  background: #090c11ca;
+  font-size: 13px;
+}
+.views small {
+  display: none;
+}
+@media (max-width: 600px) and (min-height: 780px) {
+  .views small {
+    display: block;
+    position: absolute;
+    top: 46px;
+    width: 100%;
+    text-align: center;
+    font-size: 12px;
+    color: #c7c6c8;
+    text-shadow: 0 1px 4px #000;
+  }
+}
+.views svg {
+  width: 16px;
+  height: 16px;
+}
+.views button[aria-pressed='true'],
+.tools button[aria-pressed='true'],
+.sound-credit a {
+  color: var(--orange);
+}
+@media (hover: hover) {
+  .views button:hover { background: #282831; }
+}
+.mast .popup {
+  max-height: calc(100dvh - 100px - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sound-credit {
+  margin-top: 10px;
+  border-top: 1px solid #fff3;
+  padding-top: 12px;
+  font-size: 13px;
+}
+.sound-credit p {
+  margin: 6px 0;
+}
+.audio-error {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  padding: 8px;
+  font-size: 13px;
+  background: #111;
+  border-radius: 10px;
+}
 .marker {
   left: 0;
   top: 0;
@@ -453,8 +523,20 @@ body {
   background: #090c11c7;
   border: 1px solid #fff2;
   border-radius: 8px;
-  line-height: 21px;
+  line-height: 22px;
   padding: 0 7px;
+}
+.marker::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  left: 50%;
+  width: var(--length, 0);
+  height: 1px;
+  background: #fff7;
+  transform-origin: left;
+  transform: rotate(var(--angle, 0rad)) translateX(var(--start, 0));
 }
 .leave {
   top: calc(11dvh + 21px);
@@ -630,9 +712,24 @@ body {
   .date button {
     gap: 6px;
   }
+  .views {
+    top: calc(max(13px, env(safe-area-inset-top)) + 52px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    white-space: nowrap;
+  }
+  .views button {
+    padding: 0 2.2vw;
+    gap: 5px;
+    font-size: 12px;
+  }
   .system .zoom {
     top: auto;
-    bottom: 28%;
+    bottom: calc(var(--foot) + var(--disc) + 7dvh);
+    display: flex;
+    right: 50%;
+    transform: translateX(50%);
   }
   .marker {
     font-size: 11px;
@@ -682,6 +779,7 @@ body {
   }
 }
 @media (max-width: 360px) {
+  .views svg,
   .modes svg,
   .modes button + button svg {
     display: none;
@@ -701,6 +799,9 @@ body {
     --foot: 42px;
     --disc: 10dvh;
   }
+  .marker { font-size: 11px; padding: 0 4px; }
+  .views { top: 53px; gap: 4px; }
+  .views button { min-height: 30px; font-size: 11px; }
   .brand {
     font-size: 15px;
   }

@@ -3,6 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { DoubleSide, TextureLoader } from 'three';
+import { ringRadius } from '../lib/geometry.mjs';
 import { getAxialRotationAngle } from '../lib/orbitalMechanics';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 
@@ -162,7 +163,7 @@ export default function Globe({ body, segments, onPick }) {
         </mesh>
         {body.rings && (
           <mesh rotation-x={-Math.PI / 2} onClick={onPick}>
-            <ringGeometry args={[1.12, 2.51, 384]} />
+            <ringGeometry args={[1.12, ringRadius, 384]} />
             <shaderMaterial
               uniforms={uniforms}
               vertexShader={vertex}

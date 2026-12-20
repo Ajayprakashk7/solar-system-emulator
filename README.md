@@ -130,7 +130,10 @@ CI performs the same validation on Node.js 22 and also verifies that the product
 
 The opening portrait shows Saturn. Pick any thumbnail to fly to that body, then use Explore to see measurements, highlighted satellites and NASA imagery. System opens the orbital map. Planet returns to your last selection. Shared links such as `/?body=Earth` open the details directly.
 
-The date control uses UTC. Playback starts at one simulated hour per second. Choose Real time or accelerate up to 30 days per second. The double arrows move one day in either direction. Use the settings menu for orbit paths, names and moons. Sound is synthesized locally and starts muted.
+The date control uses UTC. Playback starts at one simulated hour per second. Choose Real time or accelerate up to 30 days per second. The double arrows move one day in either direction. Use the settings menu for orbit paths, names and moons.
+In System, **Inner planets** brings Mercury through Mars closer. **Top view** looks down on the orbital plane. **Auto orbit** moves the camera independently of simulation time. Reset camera returns to the starting angle and stops camera rotation.
+
+The speaker starts muted. Tap once to play the current track and follow your selection. System blends Voyager 1 plasma measurements with a musical drone. Mars features wind captured by the Perseverance microphone. The other tracks make mission measurements audible. Settings identifies each instrument and links to [audio sources, edits and licenses](public/audio/credits.html).
 
 Planet maps come from the original repository. The sky is an illustrative generated star field. The inspection lighting, cloud patterns and shadows are artistic. They do not predict local daylight or weather.
 
@@ -141,6 +144,7 @@ Planet maps come from the original repository. The sky is an illustrative genera
 | Select body | Click | Tap |
 | Rotate view | Click + drag | Swipe |
 | Zoom | Scroll | Pinch |
+| Pan in System | Shift + drag | Two-finger drag |
 | Simulation speed | Speed control | Speed control |
 | Keyboard shortcuts | 0–8 select, ←/→ browse, H overview, R reset view, Space play/pause, ↑/↓ speed | — |
 
