@@ -3,7 +3,7 @@ import { nasaLogger } from '@/lib/logger';
 import { checkNasaRateLimit, getRateLimitHeaders } from '@/lib/rate-limiter';
 import { moonNameSchema } from '@/lib/validation';
 import { handleError, AppError, ERROR_CODES } from '@/lib/app-error';
-import { fetchNasaResource } from '@/lib/nasa-fetch';
+import { fetchNasaResource, nasaImageUrl } from '@/lib/nasa-fetch';
 
 const CACHE_DURATION = 7 * 24 * 60 * 60;
 
@@ -98,7 +98,7 @@ const scoreMoonImage = (item: NasaImageItem, moonName: string) => {
 
 const normalizeImage = (item: NasaImageItem) => {
   const data = item.data?.[0] || {};
-  const url = item.links?.find((link) => link.render === 'image' && link.href)?.href;
+  const url = nasaImageUrl(item.links);
   if (!url) return null;
 
   return {
@@ -184,7 +184,7 @@ export async function GET(
     const data = await response.json();
     const items = (data?.collection?.items || []) as NasaImageItem[];
     const validImages = items.filter((item) => {
-      const imageLink = item.links?.find((link) => link.render === 'image' && link.href)?.href;
+      const imageLink = nasaImageUrl(item.links);
       return Boolean(item.data?.[0]?.title && imageLink);
     });
 

@@ -41,14 +41,14 @@ almostEqual(
 // JPL element regression at J2000. These are the source table values used by
 // the approximation model and guard against accidental coefficient drift.
 const j2000Expectations = {
-  Mercury: [0.38709843, 0.20563661, 7.00559432],
-  Venus: [0.72332102, 0.00676399, 3.39777545],
-  Earth: [1.00000018, 0.01673163, -0.00054346],
-  Mars: [1.52371243, 0.09336511, 1.85181869],
-  Jupiter: [5.20248019, 0.0485359, 1.29861416],
-  Saturn: [9.54149883, 0.05550825, 2.49424102],
-  Uranus: [19.18797948, 0.0468574, 0.77298127],
-  Neptune: [30.06952752, 0.00895439, 1.7700552],
+  Mercury: [0.38709927, 0.20563593, 7.00497902],
+  Venus: [0.72333566, 0.00677672, 3.39467605],
+  Earth: [1.00000261, 0.01671123, -0.00001531],
+  Mars: [1.52371034, 0.09339410, 1.84969142],
+  Jupiter: [5.202887, 0.04838624, 1.30439695],
+  Saturn: [9.53667594, 0.05386179, 2.48599187],
+  Uranus: [19.18916464, 0.04725744, 0.77263783],
+  Neptune: [30.06992276, 0.00859048, 1.77004347],
 };
 
 for (const [body, [semiMajorAxis, eccentricity, inclination]] of Object.entries(
@@ -90,5 +90,43 @@ const uranusRotation = getAxialRotationAngle(-17.24, J2000_JULIAN_DATE + oneHour
 assert.ok(earthRotation > 0, 'Earth rotation should advance prograde');
 assert.ok(venusRotation < 0, 'Venus rotation should advance retrograde');
 assert.ok(uranusRotation < 0, 'Uranus rotation should advance retrograde');
+
+// Independent JPL Horizons DE441 states. The last two columns are the allowed
+// 3-D error in AU at the modern epoch and distance in AU at the second epoch.
+// See docs/astronomy.md for frame, units and reproducible query parameters.
+const horizons = {
+  //          x (AU)       y (AU)       z (AU)    km/s     tolerance  distant r
+  Mercury: [-0.19321087, -0.42161024, -0.01673525, 39.13397, 0.00003, 0.46404759],
+  Venus: [-0.38023371, 0.60892003, 0.03030768, 35.25415, 0.00008, 0.72010230],
+  Earth: [0.03909982, 0.98311311, -0.00006174, 30.26858, 0.00008, 0.98389033],
+  Mars: [-0.89457058, 1.37211913, 0.05068900, 22.37179, 0.0002, 1.42648471],
+  Jupiter: [-3.92959978, 3.60342767, 0.07295109, 12.74333, 0.01, 5.14160170],
+  Saturn: [9.14033522, 2.20178415, -0.40218749, 9.77423, 0.02, 9.28507023],
+  Uranus: [8.64733272, 17.39596967, -0.04751419, 6.72796, 0.01, 19.72457706],
+  Neptune: [29.82282325, 1.63222724, -0.72087582, 5.46554, 0.006, 30.06291675],
+};
+for (const [body, [x, y, z, speed, tolerance, distantR]] of Object.entries(horizons)) {
+  const jd = 2461394.5;
+  const snapshot = getOrbitalSnapshot(body, jd);
+  const [sx, sy, sz] = setVisualPlanetPosition(body, jd, snapshot.semiMajorAxisAu, []);
+  almostEqual(Math.hypot(sx - x, sy - z, sz + y), 0, tolerance, body + ' J2000 ecliptic frame');
+  almostEqual(snapshot.orbitalSpeedKmS, speed, 0.02, body + ' orbital speed');
+  almostEqual(snapshot.heliocentricDistanceKm, Math.hypot(x, y, z) * 149597870.7,
+    tolerance * 149597870.7, body + ' distance in km');
+  almostEqual(getOrbitalSnapshot(body, 2634166.25).heliocentricDistanceAu, distantR,
+    0.03, body + ' long-range distance');
+  const next = setVisualPlanetPosition(body, jd + 1, snapshot.semiMajorAxisAu, []);
+  assert.ok(sz * next[0] - sx * next[2] > 0, body + ' must orbit prograde from ecliptic north');
+}
+assert.equal(getOrbitalSnapshot('Sun', J2000_JULIAN_DATE), null);
+
+const { default: bodies } = await import('../components/solar-system/lib/planetsData.js');
+for (const { name, tilt, displayStats } of bodies) {
+  const spin = getAxialRotationAngle(displayStats.rotationPeriod, J2000_JULIAN_DATE + oneHourInDays);
+  const retrograde = name === 'Venus' || name === 'Uranus';
+  assert.equal(Math.cos(tilt) * spin < 0, retrograde, name + ' spin in the scene');
+  const pole = Math.acos(Math.sign(spin) * Math.cos(tilt)) * 180 / Math.PI;
+  almostEqual(pole, displayStats.axialTilt, 1e-8, name + ' axial tilt');
+}
 
 console.log('Orbital mechanics regression checks passed.');

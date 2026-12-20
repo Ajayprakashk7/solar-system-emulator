@@ -2,7 +2,7 @@
   "name": "solar-system-emulator",
   "version": "1.0.0",
   "private": true,
-  "description": "Interactive 3D Solar System Emulator at solar-system.ajayprakash.dev",
+  "description": "Interactive 3D Solar System Emulator at solar-system-emulator.ajayprakash.dev",
   "author": "Ajay Prakash",
   "engines": {
     "node": ">=22.0.0"

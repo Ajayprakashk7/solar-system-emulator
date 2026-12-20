@@ -49,7 +49,7 @@ const PlanetDetail = () => {
   const displayedPlanet = selectedPlanet;
   const [nasaImage, setNasaImage] = useState(null);
   const [educationalContent, setEducationalContent] = useState(null);
-  const [loadingNASA, setLoadingNASA] = useState(false);
+  const [loadingNASA, setLoadingNASA] = useState(true);
   const [showMoons, setShowMoons] = useState(false);
   const [selectedMoon, setSelectedMoon] = useState(null);
   const [moonDetailedInfo, setMoonDetailedInfo] = useState(null);
@@ -118,13 +118,11 @@ const PlanetDetail = () => {
   const handleImageClick = () => {
     if (!nasaImage) return;
 
-    openGallery([
-      {
-        url: nasaImage.url,
-        alt: nasaImage.title || `${displayedPlanet?.name} NASA image`,
-        caption: [nasaImage.title, nasaImage.photographer].filter(Boolean).join(' — '),
-      },
-    ]);
+    openGallery((nasaImage.gallery || [nasaImage]).map((item) => ({
+      url: item.url,
+      alt: item.title || `${displayedPlanet?.name} NASA image`,
+      caption: [item.title, item.photographer, item.nasaId].filter(Boolean).join(' — '),
+    })));
   };
 
   const handleMoonClick = async (moon) => {
@@ -295,6 +293,15 @@ const PlanetDetail = () => {
                   </div>
                 )}
 
+                {!loadingNASA && !nasaImage && (
+                  <p role="status" className="text-sm text-white/75">
+                    Imagery unavailable.{' '}
+                    <a className="underline" target="_blank" rel="noreferrer"
+                      href={`https://images.nasa.gov/search?q=${encodeURIComponent(displayedPlanet.name)}`}>
+                      Search NASA’s library ↗
+                    </a>
+                  </p>
+                )}
                 {nasaImage && (
                   <figure className="liquid-hero-figure">
                     <button
@@ -310,13 +317,22 @@ const PlanetDetail = () => {
                         sizes="(max-width: 639px) calc(100vw - 2.75rem), 390px"
                         className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
                         loading="lazy"
+                        onError={() => setNasaImage(null)}
                       />
                       <span className="liquid-hero-sheen" aria-hidden="true" />
                       <span className="liquid-hero-badge">NASA imagery</span>
-                      <span className="liquid-hero-open">Open image</span>
+                      <span className="liquid-hero-open">
+                        {nasaImage.gallery?.length > 1 ? `View ${nasaImage.gallery.length} images` : 'Open image'}
+                      </span>
                     </button>
-                    <figcaption className="liquid-image-caption">
+                    <figcaption className="liquid-image-caption" style={{color: '#c1c7ce', fontSize: '12px'}}>
                       {[nasaImage.title, nasaImage.photographer].filter(Boolean).join(' — ')}
+                      {nasaImage.nasaId && (
+                        <a className="block underline" target="_blank" rel="noreferrer"
+                          href={`https://images.nasa.gov/details/${encodeURIComponent(nasaImage.nasaId)}`}>
+                          NASA record · {nasaImage.nasaId} ↗
+                        </a>
+                      )}
                     </figcaption>
                   </figure>
                 )}

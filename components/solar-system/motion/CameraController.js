@@ -23,7 +23,7 @@ export function zoomBy(controls, factor) {
   controls.current.zoom = clamp(controls.current.zoom * factor, 0.37, 4.5);
 }
 
-function useGestures(controls, system) {
+export function useGestures(controls, system) {
   const canvas = useThree((state) => state.gl.domElement);
   useEffect(() => {
     const pointers = new Map();
@@ -96,6 +96,17 @@ function useGestures(controls, system) {
   }, [canvas, controls, system]);
 }
 
+export function updatePositions(objects, day, focus = null) {
+  for (const b of bodies) {
+    const group = objects[b.id];
+    if (!group) continue;
+    group.visible = focus == null || b.id === focus;
+    group.position.fromArray(
+      setVisualPlanetPosition(b.name, day, distances[b.id], group.userData.coords),
+    );
+  }
+}
+
 export default function CameraController({
   worldRef,
   objectsRef,
@@ -161,19 +172,7 @@ export default function CameraController({
     worldRef.current.rotation.set(pitch, state.yaw, id === 6 ? -0.155 * close : 0, 'ZXY');
     worldRef.current.updateMatrix();
     guidesRef.current.visible = close < 0.38;
-    for (const b of bodies) {
-      const group = objectsRef.current[b.id];
-      if (!group) continue;
-      group.visible = close < 0.4 || b.id === id;
-      group.position.fromArray(
-        setVisualPlanetPosition(
-          b.name,
-          currentJulianDateRef.current,
-          distances[b.id],
-          group.userData.coords,
-        ),
-      );
-    }
+    updatePositions(objectsRef.current, currentJulianDateRef.current, close < 0.4 ? null : id);
     // Pan early while the field is wide, then lock to the moving planet.
     const anchor = objectsRef.current[id]?.position ?? zero;
     scratch

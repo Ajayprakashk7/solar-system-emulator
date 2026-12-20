@@ -8,9 +8,14 @@ import { getAxialRotationAngle } from '../lib/orbitalMechanics';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 
 const vertex = `
+uniform bool sunlight;
+varying vec3 lightDir;
 varying vec2 tex;
 varying vec3 n, axis, local, point;
 void main(){
+  // Every planet's parent is translated from the Sun at world origin.
+  vec3 toSun = (viewMatrix[3] - modelViewMatrix[3]).xyz;
+  lightDir = sunlight && length(toSun) > 0.0001 ? normalize(toSun) : normalize(vec3(-0.878,0.248,0.41));
   tex = uv;
   n = normalize(normalMatrix * normal);
   axis = normalize(normalMatrix * vec3(0.,1.,0.));
@@ -19,13 +24,13 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
 }`;
 
-// The light is fixed in the observer's frame for inspection. Both shaders
+// Both shaders use the same view-space light vector and
 // intersect the same light ray with the equatorial plane and unit sphere.
 const common = `
 varying vec2 tex;
 varying vec3 n, axis, local, point;
 uniform sampler2D bands;
-const vec3 lightDir = vec3(-0.878,0.248,0.41);
+varying vec3 lightDir;
 float opacityAt(float r){
   return texture2D(bands,vec2(clamp((r-1.12)/1.39,0.,1.),0.5)).a;
 }`;
@@ -132,7 +137,7 @@ function Halo() {
   );
 }
 
-export default function Globe({ body, segments, onPick }) {
+export default function Globe({ body, segments, onPick, sunlight }) {
   const spin = useRef();
   const { currentJulianDateRef } = useSimulationClock();
   const [albedo, bands] = useLoader(TextureLoader, [
@@ -144,8 +149,9 @@ export default function Globe({ body, segments, onPick }) {
       albedo: { value: albedo },
       bands: { value: bands },
       body: { value: body.id },
+      sunlight: { value: sunlight },
     }),
-    [albedo, bands, body.id],
+    [albedo, bands, body.id, sunlight],
   );
   useFrame(() => {
     spin.current.rotation.y = getAxialRotationAngle(

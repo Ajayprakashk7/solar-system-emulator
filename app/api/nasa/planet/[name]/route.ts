@@ -3,7 +3,7 @@ import { nasaLogger } from '@/lib/logger';
 import { checkNasaRateLimit, getRateLimitHeaders } from '@/lib/rate-limiter';
 import { planetNameSchema } from '@/lib/validation';
 import { handleError, AppError, ERROR_CODES } from '@/lib/app-error';
-import { fetchNasaResource } from '@/lib/nasa-fetch';
+import { fetchNasaResource, nasaImageUrl } from '@/lib/nasa-fetch';
 
 const CACHE_DURATION = 7 * 24 * 60 * 60; // Library imagery is stable; cache for a week.
 
@@ -120,7 +120,7 @@ function scoreImage(item: NasaImageItem, planet: string, preferredTerms: string[
   }
 
   // Prefer actual image render links and records with stable NASA IDs.
-  const imageLink = item.links?.find((link) => link.render === 'image' && link.href)?.href;
+  const imageLink = nasaImageUrl(item.links);
   if (imageLink) score += 12;
   if (item.data?.[0]?.nasa_id) score += 5;
 
@@ -206,7 +206,7 @@ export async function GET(
     const items = (data?.collection?.items || []) as NasaImageItem[];
     const validImages = items.filter((item) => {
       const itemData = item.data?.[0];
-      const imageLink = item.links?.find((link) => link.render === 'image' && link.href)?.href;
+      const imageLink = nasaImageUrl(item.links);
       return Boolean(itemData?.title && imageLink);
     });
 
@@ -227,31 +227,23 @@ export async function GET(
       }))
       .sort((a, b) => b.score - a.score);
 
-    const topImage = rankedImages[0].item;
-    const topData = topImage.data?.[0] || {};
-    const imageUrl = topImage.links?.find(
-      (link) => link.render === 'image' && link.href
-    )?.href;
-
-    if (!imageUrl) {
-      throw new AppError(
-        `NASA image record for ${validatedName} had no usable image URL`,
-        ERROR_CODES.NOT_FOUND,
-        404,
-        'No usable NASA image was available for this planet'
-      );
-    }
-
-    const result = {
-      url: imageUrl,
-      title: topData.title,
-      description: topData.description || topData.description_508 || '',
-      dateCreated: topData.date_created,
-      photographer: topData.photographer || topData.secondary_creator || topData.center || 'NASA',
-      nasaId: topData.nasa_id || null,
-      center: topData.center || null,
-      source: 'NASA Image and Video Library',
-    };
+    const gallery = rankedImages
+      .filter(({ score }, index) => index === 0 || score >= 100)
+      .slice(0, 5)
+      .map(({ item }) => {
+        const record = item.data![0];
+        return {
+          url: nasaImageUrl(item.links),
+          title: record.title,
+          description: record.description || record.description_508 || '',
+          dateCreated: record.date_created,
+          photographer: record.photographer || record.secondary_creator || record.center || 'NASA',
+          nasaId: record.nasa_id || null,
+          center: record.center || null,
+          source: 'NASA Image and Video Library',
+        };
+      });
+    const result = { ...gallery[0], gallery };
 
     nasaLogger.debug(
       `Selected NASA image for ${validatedName} with ranking score ${rankedImages[0].score}`

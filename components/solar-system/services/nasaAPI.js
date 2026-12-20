@@ -7,6 +7,7 @@ const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 class NASAAPIService {
   constructor() {
     this.cache = new Map();
+    this.pending = new Map();
   }
 
   _getCacheKey(endpoint, params = {}) {
@@ -25,71 +26,33 @@ class NASAAPIService {
       return cached.data;
     }
 
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-      
-      const data = await response.json();
-      this.cache.set(cacheKey, {
-        data,
-        timestamp: Date.now()
-      });
-      
-      return data;
-    } catch (error) {
-      nasaLogger.error('Fetch error:', error);
-      // Return cached data even if expired, better than nothing
-      if (cached) return cached.data;
-      throw error;
-    }
+    if (this.pending.has(cacheKey)) return this.pending.get(cacheKey);
+    const request = fetch(url, { signal: AbortSignal.timeout(18000) })
+      .then(async response => {
+        if (!response.ok) throw new Error('NASA response ' + response.status);
+        const data = await response.json();
+        this.cache.set(cacheKey, { data, timestamp: Date.now() });
+        return data;
+      })
+      .finally(() => this.pending.delete(cacheKey));
+    this.pending.set(cacheKey, request);
+    return request;
   }
 
   // Get Astronomy Picture of the Day for background inspiration
   async getAPOD(date = null) {
-    const dateParam = date ? `?date=${date}` : '';
-    const url = `/api/nasa/apod${dateParam}`;
-    const cacheKey = this._getCacheKey('apod', { date });
-    
-    return this._fetchWithCache(url, cacheKey);
+    const url = date ? '/api/nasa/apod?date=' + encodeURIComponent(date) : '/api/nasa/apod';
+    const response = await fetch(url, { signal: AbortSignal.timeout(16000) });
+    if (!response.ok) throw new Error('Astronomy picture unavailable');
+    return response.json();
   }
 
-  // Get real-time solar system data from Horizons API (simplified)
-  async getPlanetPosition(planetName, date = new Date()) {
-    // This is a placeholder - actual Horizons API requires complex queries
-    // For production, consider using pre-calculated ephemeris data
-    // const cacheKey = this._getCacheKey('planet_position', { planetName, date: date.toISOString().split('T')[0] });
-    
-    // Mock implementation - replace with actual Horizons API call in future
-    nasaLogger.debug(`Planet position query for ${planetName} (placeholder implementation)`);
-    return {
-      planetName,
-      date,
-      position: { x: 0, y: 0, z: 0 }, // AU from Sun
-      velocity: { x: 0, y: 0, z: 0 }
-    };
-  }
-
-  // Get Mars rover photos (fun easter egg feature)
-  async getMarsRoverPhoto() {
-    // TODO: Create /api/nasa/mars-rover route for server-side API calls
-    // For now, return null to prevent undefined NASA_API_KEY error
-    nasaLogger.warn('Mars rover photo feature temporarily disabled - awaiting server route implementation');
-    return null;
-  }
-
-  // Get near-Earth objects (for asteroid belt realism)
   async getNearEarthObjects(startDate, endDate) {
-    const start = startDate || new Date().toISOString().split('T')[0];
-    const end = endDate || start;
-    const url = `/api/nasa/neo?start_date=${start}&end_date=${end}`;
-    const cacheKey = this._getCacheKey('neo', { start, end });
-    
-    try {
-      return await this._fetchWithCache(url, cacheKey);
-    } catch (err) {
-      nasaLogger.warn('NEO data unavailable:', err.message);
-      return { element_count: 0, near_earth_objects: {} };
-    }
+    const start = startDate || new Date().toISOString().slice(0, 10);
+    const query = new URLSearchParams({start_date: start, end_date: endDate || start});
+    const response = await fetch('/api/nasa/neo?' + query, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('NASA encounter data unavailable');
+    return response.json();
   }
 
   // Get planet images from various NASA sources
@@ -133,7 +96,7 @@ class NASAAPIService {
     const cacheKey = this._getCacheKey('moon_detailed', { moonName });
     const cached = this.cache.get(cacheKey);
     
-    if (cached) {
+    if (this._isCacheValid(cached)) {
       nasaLogger.debug(`Using cached detailed info for ${moonName}`);
       return cached.data;
     }
@@ -412,27 +375,11 @@ class NASAAPIService {
     const moonData = moonDatabase[moonName];
     
     if (moonData) {
-      // Fetch real images from NASA API
-      try {
-        const query = `${moonName} moon`;
-        const url = `https://images-api.nasa.gov/search?q=${encodeURIComponent(query)}&media_type=image&year_start=2000`;
-        const imageData = await this._fetchWithCache(url, `${cacheKey}_images`);
-        const items = imageData?.collection?.items || [];
-        
-        // Extract multiple images for gallery
-        const imageGallery = items.slice(0, 5).map(item => ({
-          url: item.links?.[0]?.href,
-          title: item.data?.[0]?.title,
-          caption: item.data?.[0]?.description || '',
-          photographer: item.data?.[0]?.photographer || 'NASA'
-        })).filter(img => img.url);
-        
-        moonData.gallery = imageGallery;
-      } catch {
-        nasaLogger.warn(`Could not fetch gallery images for ${moonName}`);
-        moonData.gallery = [];
-      }
-      
+      // Reuse the server's mission-aware search, including archival Voyager photos.
+      const image = await this.getMoonImage(moonName);
+      moonData.gallery = image?.gallery || [];
+      if (!image) return moonData;
+
       // Cache the result
       this.cache.set(cacheKey, {
         data: moonData,

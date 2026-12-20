@@ -13,8 +13,7 @@ type NasaFetchOptions = {
   retryDelayMs?: number;
 };
 
-const sleep = (milliseconds: number) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const retryDelayFor = (response: Response | null, attempt: number, baseDelay: number) => {
   const retryAfter = response?.headers.get('retry-after');
@@ -36,7 +35,7 @@ const retryDelayFor = (response: Response | null, attempt: number, baseDelay: nu
 export async function fetchNasaResource(
   input: string | URL,
   init: FetchInit = {},
-  options: NasaFetchOptions = {}
+  options: NasaFetchOptions = {},
 ) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const retries = options.retries ?? DEFAULT_RETRIES;
@@ -45,36 +44,50 @@ export async function fetchNasaResource(
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    // Keep the deadline active through body consumption, even after headers arrive.
+    const timeout = AbortSignal.timeout(timeoutMs);
 
     try {
       const response = await fetch(input, {
         ...init,
-        signal: controller.signal,
+        signal: init.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
       });
 
       lastResponse = response;
-      if (!TRANSIENT_STATUSES.has(response.status) || attempt === retries) {
+      const retryAfter = Number(response.headers.get('retry-after'));
+      if (!TRANSIENT_STATUSES.has(response.status) || attempt === retries || retryAfter > 2) {
         return response;
       }
+      await response.body?.cancel();
     } catch (error) {
+      if (init.signal?.aborted) throw error;
       lastError = error;
       if (attempt === retries) break;
-    } finally {
-      clearTimeout(timeout);
     }
 
     await sleep(retryDelayFor(lastResponse, attempt, retryDelayMs));
   }
 
-  const message =
-    lastError instanceof Error ? lastError.message : 'NASA upstream request failed';
+  const message = lastError instanceof Error ? lastError.message : 'NASA upstream request failed';
 
   throw new AppError(
     `NASA upstream request failed: ${message}`,
     ERROR_CODES.API_ERROR,
     502,
-    'NASA data is temporarily unavailable. Please try again shortly.'
+    'NASA data is temporarily unavailable. Please try again shortly.',
   );
+}
+
+// NASA returns several image renditions in varying order. Prefer a useful
+// gallery resolution over thumbnails or multi-megabyte original files.
+export function nasaImageUrl(links: { href?: string; render?: string }[] = []) {
+  const images = links.filter(
+    (link) =>
+      link.render === 'image' && link.href?.startsWith('https://images-assets.nasa.gov/image/'),
+  );
+  for (const variant of ['~medium.', '~large.', '~small.', '~thumb.']) {
+    const match = images.find((link) => link.href?.includes(variant));
+    if (match) return match.href;
+  }
+  return images[0]?.href;
 }

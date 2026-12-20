@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/dm-sans/index.css';
 import './globals.css';
 import './explorer.css';
+import './flight.css';
 import { env } from '@/lib/env';
 import { ErrorBoundary } from '@/lib/error-handler';
 
-const siteUrl = 'https://solar-system.ajayprakash.dev';
+const siteUrl = 'https://solar-system-emulator.ajayprakash.dev';
 
 if (typeof window === 'undefined') {
   void env.NASA_API_KEY;

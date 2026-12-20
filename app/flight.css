@@ -1,0 +1,310 @@
+.views .enter-flight {
+  background: #ff9d42;
+  color: #120b05;
+  font-weight: 650;
+}
+.views .enter-flight:hover {
+  background: #ffc78d;
+}
+@media (max-width: 1024px) and (orientation: portrait) {
+  .system .views {
+    width: min(100%, 365px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .views .enter-flight,
+  .views .flybys {
+    padding-inline: 16px;
+  }
+  .views small {
+    top: 86px;
+  }
+}
+@media (max-width: 1024px) and (orientation: portrait) and (max-height: 700px) {
+  .system .views {
+    top: 57px;
+    gap: 4px;
+  }
+  .system .views button {
+    min-height: 29px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .views button {
+    font-size: 11px;
+    min-height: 29px;
+  }
+}
+.immersive.system:before {
+  background: #03071442;
+}
+.immersive:after {
+  background: linear-gradient(#01040a6b, transparent 22%, transparent 57%, #000b 98%);
+}
+.immersive .mast {
+  top: max(18px, env(safe-area-inset-top));
+}
+.exit-flight,
+.flight-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #0b0d11a8;
+  border: 1px solid #fff4;
+  padding: 0 15px;
+  border-radius: 90px;
+  font-size: 14px;
+  height: 44px;
+  white-space: nowrap;
+}
+.exit-flight svg,
+.flight-actions svg,
+.encounters svg {
+  height: 18px;
+  width: 18px;
+}
+.flight-deck {
+  pointer-events: none;
+  position: absolute;
+  inset: auto 3.6vw max(4.2dvh, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 15px;
+  text-shadow: 0 1px 9px #000;
+}
+.telemetry small,
+.encounters small {
+  font:
+    500 12px/1.35 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  color: #ffac5f;
+  letter-spacing: 0.08em;
+}
+.telemetry h1,
+.encounters h2 {
+  letter-spacing: -0.04em;
+  font-size: clamp(30px, 3.5vw, 65px);
+  line-height: 1.1;
+  margin: 6px 0;
+  font-weight: 540;
+}
+.telemetry p {
+  font-size: clamp(14px, 1.2vw, 22px);
+  font-variant-numeric: tabular-nums;
+}
+.telemetry span {
+  color: #c5c7ca;
+  font-size: 13px;
+}
+.flight-actions {
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+}
+.flight-actions button:first-child,
+.flight-actions button:last-child {
+  width: 44px;
+  padding: 0;
+}
+.flight-actions button[aria-pressed] {
+  background: #fff;
+  color: #141414;
+  font-weight: 600;
+}
+.flight-actions button:hover,
+.exit-flight:hover {
+  border-color: var(--orange);
+}
+.immersive.system .zoom {
+  bottom: 43%;
+  top: auto;
+  right: 2.6vw;
+  display: grid;
+  transform: none;
+}
+.clear-sky .mast button:not(.hide-flight),
+.clear-sky .zoom {
+  display: none;
+}
+.clear-sky .mast {
+  justify-content: end;
+}
+.clear-sky .hide-flight {
+  opacity: 0.65;
+}
+.clear-sky:after {
+  display: none;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .flight-deck {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .telemetry small {
+    font-size: 10px;
+  }
+  .telemetry h1 {
+    font-size: 32px;
+    margin: 4px 0;
+  }
+  .telemetry span {
+    font-size: 11px;
+  }
+  .flight-actions {
+    gap: 6px;
+  }
+  .flight-actions button,
+  .exit-flight {
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 11px;
+  }
+  .flight-actions button:first-child,
+  .flight-actions button:last-child {
+    width: 39px;
+    height: 39px;
+  }
+  .flight-actions {
+    align-items: center;
+  }
+  .immersive.system .zoom {
+    bottom: auto;
+    top: 80px;
+    display: flex;
+    right: 4%;
+  }
+  .immersive .tools button {
+    width: 32px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .flight-deck {
+    bottom: 10px;
+    inset-inline: 2vw;
+  }
+  .telemetry h1 {
+    font-size: 23px;
+    margin: 0;
+  }
+  .telemetry p {
+    font-size: 12px;
+  }
+  .telemetry small,
+  .telemetry span {
+    font-size: 10px;
+  }
+  .exit-flight,
+  .flight-actions button {
+    font-size: 12px;
+    height: 34px;
+    padding-inline: 8px;
+  }
+  .flight-actions {
+    gap: 4px;
+  }
+  .flight-actions button:first-child,
+  .flight-actions button:last-child {
+    width: 34px;
+  }
+  .immersive.system .zoom {
+    bottom: 34%;
+  }
+  .immersive .mast {
+    top: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .flight-actions button,
+  .exit-flight {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .immersive .tools button {
+    width: 29px;
+  }
+}
+.encounters {
+  width: min(480px, 94vw);
+  max-height: 86dvh;
+  margin: auto;
+  border: 1px solid #fff3;
+  border-radius: 22px;
+  background: #090c12;
+  color: white;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.encounters::backdrop {
+  background: #000a;
+  backdrop-filter: blur(8px);
+}
+.encounters section {
+  padding: 22px;
+}
+.encounters header {
+  position: sticky;
+  top: 0;
+  padding: 20px 0 14px;
+  margin-top: -20px;
+  background: #090c12;
+}
+.encounters header button {
+  display: grid;
+  place-items: center;
+  float: right;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #fff3;
+  border-radius: 50%;
+}
+.encounters h2 {
+  font-size: 32px;
+}
+.encounters p,
+.encounters time {
+  font-size: 14px;
+  color: #c6c8cd;
+  line-height: 1.45;
+}
+.encounters li {
+  border-top: 1px solid #fff2;
+  padding: 14px 0;
+}
+.encounters ul {
+  margin: 14px 0;
+}
+.encounters a,
+.encounters p button {
+  color: #ffac5f;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.encounters li a {
+  font-size: 15px;
+}
+.encounters time {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0;
+}
+
+@media (max-width: 360px) and (orientation: portrait) {
+  .system .views {
+    width: 94%;
+  }
+  .system .views button {
+    padding-inline: 10px;
+  }
+  .system .views .enter-flight,
+  .system .views .flybys {
+    padding-inline: 20px;
+  }
+}

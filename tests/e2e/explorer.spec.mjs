@@ -124,3 +124,54 @@ test('audio is opt-in, follows navigation and stops when muted', async ({ page }
   await expect.poll(() => audio.evaluate((a) => a.paused)).toBe(true);
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('immersive flight follows the selected body, runs a tour and returns to System', async ({
+  page,
+}) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Pause simulation').click();
+  await button('System').click();
+  await button('Immersive').click();
+  await expect(button('Neptune')).toBeVisible();
+  await button('Earth').click();
+  const deck = page.getByRole('region', { name: 'Immersive navigation' });
+  await expect(deck.getByRole('heading')).toHaveText('Earth');
+  await expect(deck).toContainText(/0\.\d+ AU from Sun|1\.\d+ AU from Sun/);
+  await expect(deck).toContainText('km/s');
+  await button('Hide controls').click();
+  await expect(deck).toBeHidden();
+  await button('Show controls').click();
+  await button('Next world').click();
+  await expect(deck.getByRole('heading')).toHaveText('Mars');
+  await button('Take tour').click();
+  await expect(deck.getByRole('heading')).toHaveText('Sun');
+  await button('Stop tour').click();
+  await button('Flight overview').click();
+  await expect(button('Earth')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button('Immersive')).toBeVisible();
+  await expect(button('Play simulation')).toBeVisible();
+  await button('View settings').click();
+  await page.getByLabel('Light from the Sun').check();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('canvas')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Earth flybys explains a feed outage and keeps navigation usable', async ({ page }) => {
+  await page.route('**/api/nasa/neo?view=encounters', (route) => route.abort());
+  await page.goto('/');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('System').click();
+  await button('Earth flybys').click();
+  const panel = page.getByRole('dialog', { name: 'Earth flybys' });
+  await expect(panel).toContainText('feed is unavailable');
+  await expect(button('Try again')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(button('System')).toHaveAttribute('aria-pressed', 'true');
+});

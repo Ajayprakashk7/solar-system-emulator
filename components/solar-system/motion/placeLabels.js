@@ -21,10 +21,24 @@ function positionName(label, x, y, r, half, cx, cy) {
 }
 
 // Place the harder-to-fit inner names first. Read layout before updating any styles.
-export function placeLabels(labels, positions, w, h, mobile, close) {
+export function placeLabels(labels, positions, w, h, mobile, close, flight = false) {
   const widths = labels.map((label) => (label?.offsetWidth ?? 0) / 2);
-  const top = mobile ? (w <= 600 && h >= 780 ? 140 : 110) : Math.max(54, h * 0.105);
-  const bottom = mobile ? h - (h <= 700 ? 170 : 213) : Math.min(h * 0.746, h - 0.12 * h - 67);
+  const top = flight
+    ? mobile
+      ? 121
+      : 55
+    : mobile
+      ? w <= 600 && h >= 780
+        ? 178
+        : h <= 700
+          ? 123
+          : 149
+      : Math.max(54, h * 0.105);
+  const bottom = flight
+    ? h - (mobile ? 172 : 104)
+    : mobile
+      ? h - (h <= 700 ? 170 : 213)
+      : Math.min(h * 0.746, h - 0.12 * h - 67);
   const occupied = [];
   labels.forEach((label, i) => {
     if (!label) return;
@@ -34,8 +48,14 @@ export function placeLabels(labels, positions, w, h, mobile, close) {
       const cx = Math.min(w - half - 6, Math.max(half + 6, x + dx));
       const cy = y + dy;
       if (cy - 12 < top || cy + 12 > bottom) return false;
-      if (!mobile && cx - half < 0.026 * w + 135 && cy < Math.max(55, h * 0.12) + 135) return false;
-      if (!mobile && cx + half > 0.974 * w - 54 && cy > h * 0.62 - 155) return false;
+      if (
+        !flight &&
+        !mobile &&
+        cx - half < 0.026 * w + 135 &&
+        cy < (h <= 540 ? 53 : Math.max(80, h * 0.12)) + (h <= 540 ? 160 : 210)
+      )
+        return false;
+      if (!flight && !mobile && cx + half > 0.974 * w - 54 && cy > h * 0.62 - 155) return false;
       if (occupied.some((p) => Math.abs(cx - p.x) < half + p.half + 3 && Math.abs(cy - p.y) < 27))
         return false;
       if (positions.some((p) => Math.abs(cx - p.x) < half + p.r + 2 && Math.abs(cy - p.y) < 14 + p.r))

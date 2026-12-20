@@ -6,7 +6,7 @@ const baseOrbitSpeed = 1;
 // - orbitalPeriod: Earth days
 // - rotationPeriod: Earth hours (negative indicates retrograde rotation)
 // - meanDistanceFromSun: astronomical units (AU)
-// Moon counts for the giant planets are updated from NASA's August 2026 pages.
+// Sources, physical conventions and update dates are in docs/astronomy.md.
 const planetsData = [
   {
     id: 0,
@@ -15,20 +15,19 @@ const planetsData = [
     position: new Vector3(0, 0, 0),
     radius: 1,
     rotationSpeed: 0.5,
-    tilt: 0,
     orbitSpeed: 0,
     displayStats: {
       classification: 'G-type main-sequence star',
       orbitalPeriod: 0,
       meanDistanceFromSun: 0,
-      accurateRadius: 696340,
-      mass: 333000,
-      surfaceGravity: 28.02,
-      rotationPeriod: 601.2,
+      accurateRadius: 695700,
+      mass: 332946,
+      surfaceGravity: 27.96,
+      rotationPeriod: 600,
       axialTilt: 7.25,
       numberOfMoons: 0,
       atmosphericComposition: 'Hydrogen (~73%), Helium (~25%), Other elements (~2%)',
-      surfaceTemp: '5778 K (5505°C)',
+      surfaceTemp: '≈5,500°C at the photosphere',
       coreTemp: '15 million°C',
       age: '4.6 billion years',
       type: 'Yellow dwarf star',
@@ -43,20 +42,19 @@ const planetsData = [
     position: new Vector3(1.5, 0, 0),
     radius: 0.1,
     rotationSpeed: 1,
-    tilt: 0.00017,
     orbitSpeed: baseOrbitSpeed / 0.24,
     displayStats: {
       classification: 'Terrestrial planet',
-      orbitalPeriod: 88,
+      orbitalPeriod: 87.97,
       meanDistanceFromSun: 0.39,
-      accurateRadius: 2440,
-      mass: 0.055,
-      surfaceGravity: 0.38,
-      rotationPeriod: 1407.6,
+      accurateRadius: 2439.4,
+      mass: 0.0553,
+      surfaceGravity: 0.377,
+      rotationPeriod: 1407.5088,
       axialTilt: 0.034,
       numberOfMoons: 0,
       atmosphericComposition: 'Trace amounts of hydrogen, helium, oxygen, sodium, calcium, potassium',
-      surfaceTemp: '-173 to 427°C',
+      surfaceTemp: '167°C mean surface',
     },
     moons: [],
   },
@@ -67,20 +65,19 @@ const planetsData = [
     position: new Vector3(2.2, 0, 0),
     radius: 0.15,
     rotationSpeed: 1,
-    tilt: 3.09639,
     orbitSpeed: baseOrbitSpeed / 0.62,
     displayStats: {
       classification: 'Terrestrial planet',
-      orbitalPeriod: 225,
+      orbitalPeriod: 224.7,
       meanDistanceFromSun: 0.72,
-      accurateRadius: 6052,
+      accurateRadius: 6051.8,
       mass: 0.815,
       surfaceGravity: 0.904,
-      rotationPeriod: -5832,
+      rotationPeriod: -5832.432,
       axialTilt: 177.4,
       numberOfMoons: 0,
       atmosphericComposition: 'Carbon dioxide, nitrogen',
-      surfaceTemp: '462°C',
+      surfaceTemp: '464°C mean surface',
     },
     moons: [],
   },
@@ -91,20 +88,19 @@ const planetsData = [
     position: new Vector3(3, 0, 0),
     radius: 0.15,
     rotationSpeed: 1,
-    tilt: 0.40928,
     orbitSpeed: 0.6,
     displayStats: {
       classification: 'Terrestrial planet',
-      orbitalPeriod: 365.25,
+      orbitalPeriod: 365.256,
       meanDistanceFromSun: 1,
       accurateRadius: 6371,
       mass: 1,
       surfaceGravity: 1,
-      rotationPeriod: 23.93,
+      rotationPeriod: 23.934472,
       axialTilt: 23.44,
       numberOfMoons: 1,
       atmosphericComposition: 'Nitrogen, oxygen',
-      surfaceTemp: '-88 to 58°C',
+      surfaceTemp: '15°C mean surface',
     },
     moons: [
       {
@@ -124,20 +120,19 @@ const planetsData = [
     position: new Vector3(4, 0, 0),
     radius: 0.13,
     rotationSpeed: 0.5,
-    tilt: 0.43965,
     orbitSpeed: baseOrbitSpeed / 1.88,
     displayStats: {
       classification: 'Terrestrial planet',
-      orbitalPeriod: 687,
+      orbitalPeriod: 686.98,
       meanDistanceFromSun: 1.52,
-      accurateRadius: 3390,
-      mass: 0.107,
-      surfaceGravity: 0.376,
-      rotationPeriod: 24.6,
+      accurateRadius: 3389.5,
+      mass: 0.1074,
+      surfaceGravity: 0.378,
+      rotationPeriod: 24.622962,
       axialTilt: 25.19,
       numberOfMoons: 2,
       atmosphericComposition: 'Carbon dioxide, nitrogen, argon',
-      surfaceTemp: '-125 to 20°C',
+      surfaceTemp: '−65°C median surface',
     },
     moons: [
       {
@@ -165,20 +160,19 @@ const planetsData = [
     position: new Vector3(6, 0, 0),
     radius: 0.25,
     rotationSpeed: 0.2,
-    tilt: 0.05463,
     orbitSpeed: baseOrbitSpeed / 11.86,
     displayStats: {
       classification: 'Gas giant',
-      orbitalPeriod: 4333,
+      orbitalPeriod: 4332.82,
       meanDistanceFromSun: 5.2,
       accurateRadius: 69911,
-      mass: 317.8,
+      mass: 317.83,
       surfaceGravity: 2.528,
-      rotationPeriod: 9.93,
+      rotationPeriod: 9.92496,
       axialTilt: 3.13,
       numberOfMoons: 115,
       atmosphericComposition: 'Hydrogen, helium',
-      surfaceTemp: '-145°C',
+      surfaceTemp: '−110°C at 1 bar',
     },
     moons: [
       {
@@ -222,7 +216,6 @@ const planetsData = [
     position: new Vector3(9, 0, 0),
     radius: 0.2,
     rotationSpeed: 0.1,
-    tilt: 0.46653,
     orbitSpeed: baseOrbitSpeed / 29.46,
     rings: {
       texturePath: '/images/bodies/saturn_ring.webp',
@@ -230,16 +223,16 @@ const planetsData = [
     },
     displayStats: {
       classification: 'Gas giant',
-      orbitalPeriod: 10759,
+      orbitalPeriod: 10755.7,
       meanDistanceFromSun: 9.58,
       accurateRadius: 58232,
-      mass: 95.2,
+      mass: 95.16,
       surfaceGravity: 1.065,
-      rotationPeriod: 10.7,
+      rotationPeriod: 10 + 33 / 60 + 38 / 3600,
       axialTilt: 26.73,
       numberOfMoons: 293,
       atmosphericComposition: 'Hydrogen, helium',
-      surfaceTemp: '-178°C',
+      surfaceTemp: '−140°C at 1 bar',
     },
     moons: [
       {
@@ -248,7 +241,7 @@ const planetsData = [
         orbitRadius: 0.55,
         orbitSpeed: 1.1,
         color: '#cccccc',
-        surfaceDetail: 'Death Star crater',
+        surfaceDetail: 'Herschel crater',
       },
       {
         name: 'Enceladus',
@@ -307,20 +300,19 @@ const planetsData = [
     position: new Vector3(13, 0, 0),
     radius: 0.18,
     rotationSpeed: 0.07,
-    tilt: 1.70622,
     orbitSpeed: baseOrbitSpeed / 84.01,
     displayStats: {
       classification: 'Ice giant',
-      orbitalPeriod: 30687,
+      orbitalPeriod: 30687.15,
       meanDistanceFromSun: 19.22,
       accurateRadius: 25362,
-      mass: 14.5,
-      surfaceGravity: 0.886,
-      rotationPeriod: -17.24,
+      mass: 14.54,
+      surfaceGravity: 0.904,
+      rotationPeriod: -(17 + 14 / 60 + 52 / 3600),
       axialTilt: 97.77,
       numberOfMoons: 29,
       atmosphericComposition: 'Hydrogen, helium, methane',
-      surfaceTemp: '-224°C',
+      surfaceTemp: '−195°C at 1 bar',
     },
     moons: [
       {
@@ -372,20 +364,19 @@ const planetsData = [
     position: new Vector3(17, 0, 0),
     radius: 0.18,
     rotationSpeed: 0.06,
-    tilt: 0.49428,
     orbitSpeed: baseOrbitSpeed / 164.8,
     displayStats: {
       classification: 'Ice giant',
-      orbitalPeriod: 60190,
+      orbitalPeriod: 60190.03,
       meanDistanceFromSun: 30.07,
       accurateRadius: 24622,
       mass: 17.15,
-      surfaceGravity: 1.14,
+      surfaceGravity: 1.137,
       rotationPeriod: 16.11,
       axialTilt: 28.32,
       numberOfMoons: 16,
       atmosphericComposition: 'Hydrogen, helium, methane',
-      surfaceTemp: '-214°C',
+      surfaceTemp: '−200°C at 1 bar',
     },
     moons: [
       {
@@ -406,6 +397,12 @@ const planetsData = [
       },
     ],
   },
-];
+].map((body) => {
+  // The signed spin period already encodes retrograde rotation. Use the
+  // north-pointing pole so tilting beyond 90° does not reverse spin twice.
+  const { axialTilt, rotationPeriod } = body.displayStats;
+  const tilt = (axialTilt - (rotationPeriod < 0 ? 180 : 0)) * Math.PI / 180;
+  return { ...body, tilt };
+});
 
 export default planetsData;

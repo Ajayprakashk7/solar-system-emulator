@@ -1,25 +1,37 @@
 import { Suspense, useMemo, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { getOptimalSettings } from './utils/performanceOptimizer';
 import { useSimulationClock } from './contexts/SimulationClockContext';
 import { createVisualOrbitPath } from './lib/orbitalMechanics';
 import bodies from './lib/planetsData';
 import SimulationClock from './motion/SimulationClock';
 import CameraController, { distances, radii } from './motion/CameraController';
+import FlightCamera from './motion/FlightCamera';
 import Globe from './celestial/Globe';
 import AsteroidBelt from './celestial/AsteroidBelt';
 import Moons from './celestial/Moons';
 import { Scene3DErrorBoundary } from './Scene3DErrorBoundary';
 
 function Orbit({ body }) {
-  const { initialJulianDate } = useSimulationClock();
+  const { initialJulianDate, currentJulianDateRef } = useSimulationClock();
+  const epoch = useRef(initialJulianDate);
+  const geometry = useRef();
   const path = useMemo(
     () => createVisualOrbitPath(body.name, distances[body.id], 384, initialJulianDate),
     [body, initialJulianDate],
   );
+  useFrame(() => {
+    const day = currentJulianDateRef.current;
+    if (Math.abs(day - epoch.current) < 365.25) return;
+    epoch.current = day;
+    const attr = geometry.current.attributes.position;
+    attr.array.set(createVisualOrbitPath(body.name, distances[body.id], 384, day));
+    attr.needsUpdate = true;
+    geometry.current.computeBoundingSphere();
+  });
   return (
     <line>
-      <bufferGeometry>
+      <bufferGeometry ref={geometry}>
         <bufferAttribute attach="attributes-position" args={[path, 3]} />
       </bufferGeometry>
       <lineBasicMaterial color="#cec4b8" transparent opacity={0.38} depthWrite={false} />
@@ -28,13 +40,14 @@ function Orbit({ body }) {
 }
 
 function Stage({ body, details, pick, settings, paths, ...props }) {
+  const Camera = props.immersive ? FlightCamera : CameraController;
   const worldRef = useRef();
   const guidesRef = useRef();
   const objectsRef = useRef([]);
   return (
     <>
       <SimulationClock />
-      <CameraController
+      <Camera
         {...props}
         body={body}
         details={details}
@@ -63,6 +76,7 @@ function Stage({ body, details, pick, settings, paths, ...props }) {
             <Suspense fallback={null}>
               <Globe
                 body={b}
+                sunlight={props.sunlight}
                 segments={settings.tier === 'low' ? 80 : 144}
                 onPick={(e) => {
                   if (e.delta > 5 || (body && b !== body)) return;

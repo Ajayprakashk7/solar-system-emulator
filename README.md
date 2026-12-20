@@ -3,7 +3,7 @@
 > Interactive 3D solar-system visualization built with Next.js, React Three Fiber, Three.js, NASA data, and JPL orbital mechanics.
 
 <p align="center">
-  <a href="https://solar-system.ajayprakash.dev/">🚀 Live Demo</a> ·
+  <a href="https://solar-system-emulator.ajayprakash.dev/">🚀 Live Demo</a> ·
   <a href="https://github.com/Ajayprakashk7/solar-system-emulator/issues">🐛 Report Bug</a> ·
   <a href="https://github.com/Ajayprakashk7/solar-system-emulator/issues">✨ Request Feature</a>
 </p>
@@ -24,7 +24,7 @@
 
 ## Scientific Model
 
-Planet positions use the approximate Keplerian elements and rates published by **JPL Solar System Dynamics**, including the additional long-period correction terms for Jupiter through Neptune. The approximation is intended for interactive astronomical visualization; applications that need mission-grade ephemerides should use JPL Horizons.
+Planet positions use the approximate Keplerian elements and rates published by **JPL Solar System Dynamics**, with the modern fit for 1800–2049 and the longer-range fit for other dates. See [accuracy and source notes](docs/astronomy.md). The approximation is intended for interactive astronomical visualization; applications that need mission-grade ephemerides should use JPL Horizons.
 
 The simulation intentionally separates **physical relationships** from **display scale**:
 
@@ -132,6 +132,10 @@ The opening portrait shows Saturn. Pick any thumbnail to fly to that body, then 
 
 The date control uses UTC. Playback starts at one simulated hour per second. Choose Real time or accelerate up to 30 days per second. The double arrows move one day in either direction. Use the settings menu for orbit paths, names and moons.
 In System, **Inner planets** brings Mercury through Mars closer. **Top view** looks down on the orbital plane. **Auto orbit** moves the camera independently of simulation time. Reset camera returns to the starting angle and stops camera rotation.
+
+Select **System → Immersive** to switch to a perspective view. Tap a world or its name to fly there. Drag or pinch to change the viewing angle and distance. Use the arrows to visit another world, **Take tour** to change destinations every ten seconds, or the eye icon to hide and restore the controls. **Exit immersive** or Escape returns to the map. Reduced motion disables automatic camera rotation and flight interpolation. Distances and orbital speeds are computed for the simulation time, independently of the scale of the scene. The optional **Light from the Sun** setting shows the illuminated side of each planet.
+
+**System → Earth flybys** lists predicted asteroid approaches from NASA NeoWs for seven UTC dates starting today. This feed follows the calendar even if the simulation is paused or set to another year. NASA data can be rate-limited. An unavailable feed offers a retry and a direct link to JPL. Run `node scripts/check-nasa.mjs http://127.0.0.1:3000` against a running server to check live encounter, image and APOD responses.
 
 The speaker starts muted. Tap once to play the current track and follow your selection. System blends Voyager 1 plasma measurements with a musical drone. Mars features wind captured by the Perseverance microphone. The other tracks make mission measurements audible. Settings identifies each instrument and links to [audio sources, edits and licenses](public/audio/credits.html).
 

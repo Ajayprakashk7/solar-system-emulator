@@ -125,11 +125,13 @@ const MoonMesh = memo(function MoonMesh({
 
     const orbitalPeriod = MOON_ORBITAL_PERIOD_DAYS[moon.name] || 1;
     const elapsedDays = currentJulianDateRef.current - J2000_JULIAN_DATE;
-    const angle = initialPhase + (elapsedDays / orbitalPeriod) * TWO_PI;
+    // Uranus uses the equivalent north-facing axis and retrograde rotation.
+    const direction = planetName === 'Uranus' ? -1 : 1;
+    const angle = initialPhase + direction * (elapsedDays / orbitalPeriod) * TWO_PI;
     const orbitRadius = moon.orbitRadius || 0.5;
 
     mesh.position.x = Math.cos(angle) * orbitRadius;
-    mesh.position.z = Math.sin(angle) * orbitRadius;
+    mesh.position.z = -Math.sin(angle) * orbitRadius;
 
     // Most major moons are synchronously rotating. Matching one spin to one
     // revolution gives the correct tidal-locking relationship at this scale.

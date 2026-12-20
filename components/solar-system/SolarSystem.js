@@ -3,6 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Telescope,
+  Rocket,
+  Pause,
+  Play,
   Focus,
   ScanEye,
   Rotate3D,
@@ -22,6 +29,8 @@ import SolarSystemProviders from './SolarSystemProviders';
 import { useCameraContext } from './contexts/CameraContext';
 import { useSelectedPlanet } from './contexts/SelectedPlanetContext';
 import { useSpeedControl } from './contexts/SpeedControlContext';
+import Encounters from './ui/Encounters';
+import FlightDeck from './ui/FlightDeck';
 import PlanetDetail from './ui/PlanetDetailBoundary';
 import Sound, { SoundCredits } from './ui/Sound';
 import Playback, { rates } from './ui/Playback';
@@ -70,6 +79,11 @@ function Explorer() {
   const body = selected?.parentPlanetData ?? selected;
   const last = useRef(body ?? bodies[6]);
   const controls = useRef({ ...defaultView });
+  const [immersive, setImmersive] = useState(false);
+  const [target, setTarget] = useState(null);
+  const [touring, setTouring] = useState(false);
+  const [clearSky, setClearSky] = useState(false);
+  const [flybys, setFlybys] = useState(false);
   const [rotating, setRotating] = useState(false);
   const reset = useCallback(() => {
     resetView(controls);
@@ -79,14 +93,51 @@ function Explorer() {
   const dock = useRef();
   const [menu, setMenu] = useState(null);
   const [full, setFull] = useState(false);
-  const [options, configure] = useState({ paths: true, names: true, showSatellites: false });
+  const [options, configure] = useState({
+    paths: true,
+    names: true,
+    showSatellites: false,
+    sunlight: false,
+  });
   const [reduced, setReduced] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const { speedFactor, setSpeedFactor, restoreSpeedFactor } = useSpeedControl();
   const toggle = (name) => setMenu((open) => (open === name ? null : name));
+  const fly = useCallback((destination) => {
+    setTouring(false);
+    setTarget(destination);
+    controls.current.zoom = 1;
+    setMenu(null);
+  }, []);
+  const step = useCallback(
+    (delta) =>
+      fly(bodies[((target?.id ?? (delta > 0 ? -1 : 0)) + delta + bodies.length) % bodies.length]),
+    [target, fly],
+  );
+  const switchMode = useCallback(
+    (enabled) => {
+      reset();
+      fly(null);
+      setClearSky(false);
+      setImmersive(enabled);
+    },
+    [reset, fly],
+  );
+  useEffect(() => {
+    if (!touring) return;
+    const timer = setInterval(() => {
+      setTarget((current) => bodies[((current?.id ?? -1) + 1) % bodies.length]);
+      controls.current.zoom = 1;
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [touring]);
   const pick = useCallback(
     (planet, expand = false) => {
+      if (immersive) {
+        fly(planet);
+        return;
+      }
       if (planet) last.current = planet;
       select(planet);
       reset();
@@ -97,7 +148,7 @@ function Explorer() {
       else url.searchParams.delete('body');
       history.replaceState(null, '', url);
     },
-    [select, setCameraState, reset],
+    [select, setCameraState, reset, immersive, fly],
   );
 
   useEffect(() => {
@@ -128,7 +179,7 @@ function Explorer() {
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
-        document.querySelector('[aria-modal=true]')
+        document.querySelector('[aria-modal=true],dialog[open]')
       )
         return;
       if (e.key === 'Escape' && menu) {
@@ -136,7 +187,10 @@ function Explorer() {
         return;
       }
       if (e.target.matches('input,select,textarea')) return;
-      if (/^[0-8]$/.test(e.key)) pick(bodies[Number(e.key)]);
+      if (immersive && e.key === 'Escape') switchMode(false);
+      else if (immersive && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+        step(e.key === 'ArrowRight' ? 1 : -1);
+      else if (/^[0-8]$/.test(e.key)) pick(bodies[Number(e.key)]);
       else if (['Home', 'h', 'H', 'Escape'].includes(e.key)) pick(null);
       else if (e.key === ' ' && !e.target.closest('button')) {
         if (speedFactor) setSpeedFactor(0);
@@ -162,12 +216,47 @@ function Explorer() {
       document.removeEventListener('pointerdown', close);
       query.removeEventListener('change', motion);
     };
-  }, [body, menu, pick, reset, restoreSpeedFactor, setSpeedFactor, speedFactor]);
+  }, [
+    body,
+    menu,
+    pick,
+    reset,
+    restoreSpeedFactor,
+    setSpeedFactor,
+    speedFactor,
+    immersive,
+    step,
+    switchMode,
+  ]);
 
   return (
-    <div className={'explorer ' + (body ? 'portrait' : 'system') + (details ? ' detail' : '')}>
-      <Orrery {...options} {...{ body, details, pick, labelsRef, controls, reduced, rotating }} />
+    <div
+      className={
+        'explorer ' +
+        (body ? 'portrait' : 'system') +
+        (details ? ' detail' : '') +
+        (immersive ? ' immersive' : '') +
+        (clearSky ? ' clear-sky' : '')
+      }
+    >
+      <Orrery
+        {...options}
+        {...{
+          body,
+          details,
+          pick,
+          labelsRef,
+          controls,
+          reduced,
+          rotating,
+          immersive,
+          target,
+          touring,
+        }}
+      />
       {!body &&
+        !target &&
+        !clearSky &&
         options.names &&
         bodies.map((b) => (
           <button
@@ -182,22 +271,51 @@ function Explorer() {
           </button>
         ))}
       <header className="mast">
-        <button className="brand" aria-label="Solar System overview" onClick={() => pick(null)}>
-          <Mark logo />
-          <span>Solar System</span>
-        </button>
-        <div className="modes">
-          <button onClick={() => pick(null)} aria-pressed={!body}>
-            <Orbit />
-            System
+        {immersive ? (
+          <button className="exit-flight" onClick={() => switchMode(false)}>
+            <ArrowLeft />
+            Exit immersive
           </button>
-          <button onClick={() => pick(last.current)} aria-pressed={!!body}>
-            <Mark />
-            Planet
-          </button>
-        </div>
+        ) : (
+          <>
+            <button className="brand" aria-label="Solar System overview" onClick={() => pick(null)}>
+              <Mark logo />
+              <span>Solar System</span>
+            </button>
+            <div className="modes">
+              <button onClick={() => pick(null)} aria-pressed={!body}>
+                <Orbit />
+                System
+              </button>
+              <button onClick={() => pick(last.current)} aria-pressed={!!body}>
+                <Mark />
+                Planet
+              </button>
+            </div>
+          </>
+        )}
         <div className="tools">
-          <Sound body={body} />
+          <Sound body={target ?? body} />
+          {immersive && (
+            <>
+              <button
+                aria-label={speedFactor ? 'Pause simulation' : 'Play simulation'}
+                onClick={() => (speedFactor ? setSpeedFactor(0) : restoreSpeedFactor())}
+              >
+                {speedFactor ? <Pause /> : <Play />}
+              </button>
+              <button
+                className="hide-flight"
+                aria-label={clearSky ? 'Show controls' : 'Hide controls'}
+                onClick={() => {
+                  setMenu(null);
+                  setClearSky(!clearSky);
+                }}
+              >
+                {clearSky ? <Eye /> : <EyeOff />}
+              </button>
+            </>
+          )}
           <button
             aria-label="View settings"
             title="View settings"
@@ -224,6 +342,7 @@ function Explorer() {
                 paths: 'Orbit paths in System',
                 names: 'Names in System',
                 showSatellites: 'Moons in Planet',
+                sunlight: 'Light from the Sun',
               }).map(([key, title]) => (
                 <label key={key}>
                   {title}
@@ -234,12 +353,15 @@ function Explorer() {
                   />
                 </label>
               ))}
-              <SoundCredits body={body} />
+              <SoundCredits body={target ?? body} />
               <p>
-                Drag to orbit. In System, pinch to zoom and slide two fingers to pan. On desktop, use
-                Shift + drag to pan.
+                Drag to orbit and pinch to zoom. On the System map, slide two fingers or use Shift +
+                drag to pan.
               </p>
-              <p>Sizes and distances are compressed. Planet lighting is set for viewing.</p>
+              <p>
+                Sizes and distances are compressed. Enable solar lighting to see the day and night
+                sides.
+              </p>
               <p>0–8 select a body · H opens System · R resets the camera · Space pauses time</p>
             </section>
           )}
@@ -259,7 +381,26 @@ function Explorer() {
           </button>
         </section>
       )}
-      {!body && (
+      {immersive && !clearSky && (
+        <FlightDeck
+          target={target}
+          step={step}
+          touring={touring}
+          overview={() => {
+            reset();
+            fly(null);
+          }}
+          toggleTour={() => {
+            if (!touring) {
+              reset();
+              setTarget(bodies[0]);
+            }
+            setTouring(!touring);
+          }}
+        />
+      )}
+      {flybys && <Encounters onClose={() => setFlybys(false)} />}
+      {!body && !immersive && (
         <div className="views" role="group" aria-label="System camera">
           <button
             onClick={() => {
@@ -283,6 +424,14 @@ function Explorer() {
             <Rotate3D />
             Auto orbit
           </button>
+          <button className="enter-flight" onClick={() => switchMode(true)}>
+            <Rocket />
+            Immersive
+          </button>
+          <button className="flybys" onClick={() => setFlybys(true)}>
+            <Telescope />
+            Earth flybys
+          </button>
           <small>Drag to orbit · Pinch to zoom · Two fingers to pan</small>
         </div>
       )}
@@ -297,7 +446,7 @@ function Explorer() {
           <RotateCcw />
         </button>
       </div>
-      {!details && (
+      {!details && !immersive && (
         <nav className="dock" aria-label="Celestial bodies" ref={dock}>
           {bodies.map((b) => (
             <button
@@ -314,7 +463,7 @@ function Explorer() {
           ))}
         </nav>
       )}
-      <Playback menu={menu} toggle={toggle} />
+      {!immersive && <Playback menu={menu} toggle={toggle} />}
       {details && (
         <>
           <PlanetDetail />
