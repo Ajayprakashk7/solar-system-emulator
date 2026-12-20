@@ -1,120 +1,120 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { nasaLogger } from '@/lib/logger';
+import { z } from 'zod';
 import { env } from '@/lib/env';
 import { checkNasaRateLimit, getRateLimitHeaders } from '@/lib/rate-limiter';
-import { dateSchema } from '@/lib/validation';
-import { handleError, AppError, ERROR_CODES } from '@/lib/app-error';
+import { AppError, ERROR_CODES } from '@/lib/app-error';
 import { fetchNasaResource } from '@/lib/nasa-fetch';
 
-const CACHE_DURATION = 12 * 60 * 60;
-const MAX_DATE_RANGE_DAYS = 7;
+const DAY = 86_400_000;
+const MAX_DAYS = 7;
+const feedSchema = z.object({
+  element_count: z.number().int().nonnegative(),
+  near_earth_objects: z.record(
+    z.iso.date(),
+    z.array(
+      z.object({
+        id: z.string().regex(/^\d+$/),
+        name: z.string().min(1),
+        close_approach_data: z.array(
+          z.object({
+            orbiting_body: z.string(),
+            epoch_date_close_approach: z.number().int(),
+            miss_distance: z.object({ kilometers: z.coerce.number().positive() }),
+            relative_velocity: z.object({ kilometers_per_second: z.coerce.number().positive() }),
+          }),
+        ),
+      }),
+    ),
+  ),
+});
+
+function normalize(feed: z.infer<typeof feedSchema>, startDate: string, endDate: string) {
+  const encounters = Object.values(feed.near_earth_objects)
+    .flat()
+    .flatMap((body) =>
+      body.close_approach_data.flatMap((approach) => {
+        if (approach.orbiting_body !== 'Earth') return [];
+        const approachTime = new Date(approach.epoch_date_close_approach).toISOString();
+        const day = approachTime.slice(0, 10);
+        if (day < startDate || day > endDate) return [];
+        return [
+          {
+            id: body.id,
+            name: body.name,
+            approachTime,
+            distanceKm: approach.miss_distance.kilometers,
+            speedKmS: approach.relative_velocity.kilometers_per_second,
+            url: 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=' + body.id,
+          },
+        ];
+      }),
+    );
+  return {
+    startDate,
+    endDate,
+    source: 'NASA NeoWs · JPL',
+    sourceUrl: 'https://cneos.jpl.nasa.gov/ca/',
+    encounters: encounters.sort((a, b) => a.approachTime.localeCompare(b.approachTime)),
+  };
+}
 
 export async function GET(request: NextRequest) {
-  try {
-    const searchParams = request.nextUrl.searchParams;
-    const startDate = searchParams.get('start_date') || new Date().toISOString().split('T')[0];
-    const endDate = searchParams.get('end_date') || startDate;
-
-    const startValidation = dateSchema.safeParse(startDate);
-    if (!startValidation.success) {
-      throw new AppError(
-        `Invalid start_date: ${startDate}`,
-        ERROR_CODES.VALIDATION_ERROR,
-        400,
-        'Please provide start_date in YYYY-MM-DD format'
-      );
-    }
-
-    const endValidation = dateSchema.safeParse(endDate);
-    if (!endValidation.success) {
-      throw new AppError(
-        `Invalid end_date: ${endDate}`,
-        ERROR_CODES.VALIDATION_ERROR,
-        400,
-        'Please provide end_date in YYYY-MM-DD format'
-      );
-    }
-
-    const start = new Date(`${startDate}T00:00:00Z`);
-    const end = new Date(`${endDate}T00:00:00Z`);
-
-    if (start > end) {
-      throw new AppError(
-        'start_date must be before end_date',
-        ERROR_CODES.VALIDATION_ERROR,
-        400,
-        'Start date must be before or equal to end date'
-      );
-    }
-
-    const rangeDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
-    if (rangeDays > MAX_DATE_RANGE_DAYS) {
-      throw new AppError(
-        `NEO date range cannot exceed ${MAX_DATE_RANGE_DAYS} days`,
-        ERROR_CODES.VALIDATION_ERROR,
-        400,
-        `Please request at most ${MAX_DATE_RANGE_DAYS} days at a time`
-      );
-    }
-
-    const rateLimitResult = checkNasaRateLimit(request.headers);
-    const rateLimitHeaders = getRateLimitHeaders(rateLimitResult);
-
-    if (!rateLimitResult.success) {
-      nasaLogger.warn(`Rate limit exceeded (${rateLimitResult.scope}) for NEO feed`);
-      return NextResponse.json(
-        {
-          error: 'Too many requests. Please try again later.',
-          code: ERROR_CODES.RATE_LIMIT_EXCEEDED,
-        },
-        { status: 429, headers: rateLimitHeaders }
-      );
-    }
-
-    nasaLogger.debug(`Fetching NEO data: ${startDate} to ${endDate}`);
-
-    const apiKey = env.NASA_API_KEY;
-    const url = `https://api.nasa.gov/neo/rest/v1/feed?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}&api_key=${apiKey}`;
-
-    const response = await fetchNasaResource(
-      url,
+  const params = request.nextUrl.searchParams;
+  const compact = params.get('view') === 'encounters';
+  const startDate = params.get('start_date') ?? new Date().toISOString().slice(0, 10);
+  // NeoWs includes forecasts. APOD's past-only date constraint does not apply.
+  const invalid = () =>
+    NextResponse.json(
       {
-        headers: {
-          'User-Agent': 'Solar-System-Emulator/1.0',
-          Accept: 'application/json',
-        },
-        next: { revalidate: CACHE_DURATION },
+        error: 'Request one to seven consecutive UTC dates in YYYY-MM-DD format.',
+        code: ERROR_CODES.VALIDATION_ERROR,
       },
-      { timeoutMs: 7_000, retries: 1 }
+      { status: 400 },
     );
+  if (!z.iso.date().safeParse(startDate).success) return invalid();
+  const start = Date.parse(startDate);
+  const endDate =
+    params.get('end_date') ??
+    (compact ? new Date(start + (MAX_DAYS - 1) * DAY).toISOString().slice(0, 10) : startDate);
+  if (!z.iso.date().safeParse(endDate).success) return invalid();
+  const duration = Date.parse(endDate) - start;
+  if (duration < 0 || duration >= MAX_DAYS * DAY) return invalid();
 
-    if (!response.ok) {
-      nasaLogger.warn(`NASA NEO API error: ${response.status}`);
-      throw new AppError(
-        `NASA NEO API returned ${response.status}`,
-        ERROR_CODES.API_ERROR,
-        502,
-        'Failed to fetch Near-Earth Objects data'
-      );
-    }
-
-    const data = await response.json();
-    nasaLogger.debug(`Successfully fetched ${data.element_count || 0} NEO objects`);
-
-    return NextResponse.json(data, {
-      headers: {
-        'Cache-Control': `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate=${CACHE_DURATION}`,
-        ...rateLimitHeaders,
-      },
-    });
-  } catch (error) {
-    const appError = handleError(error, 'NEO_API');
+  const rate = checkNasaRateLimit(request.headers);
+  // Cache the date-specific upstream query only. A relative 'today' response
+  // must roll over at UTC midnight and must never share client rate-limit headers.
+  const headers = { ...getRateLimitHeaders(rate), 'Cache-Control': 'no-store' };
+  if (!rate.success) {
     return NextResponse.json(
       {
-        error: appError.userMessage || 'Failed to fetch NEO data',
-        code: appError.code,
+        error: 'Too many requests. Please try again later.',
+        code: ERROR_CODES.RATE_LIMIT_EXCEEDED,
       },
-      { status: appError.statusCode }
+      { status: 429, headers },
+    );
+  }
+
+  try {
+    const url = new URL('https://api.nasa.gov/neo/rest/v1/feed');
+    url.searchParams.set('start_date', startDate);
+    url.searchParams.set('end_date', endDate);
+    url.searchParams.set('api_key', env.NASA_API_KEY);
+    const response = await fetchNasaResource(
+      url,
+      { headers: { Accept: 'application/json' }, next: { revalidate: 1800 } },
+      { timeoutMs: 6_000, retries: 0 },
+    );
+    if (!response.ok) throw new AppError('NeoWs unavailable', ERROR_CODES.API_ERROR, 502);
+    // Both feed navigation links and each object's self link echo the server key.
+    const data = JSON.parse(await response.text(), (key, value) =>
+      key === 'links' ? undefined : value,
+    );
+    const feed = feedSchema.parse(data);
+    return NextResponse.json(compact ? normalize(feed, startDate, endDate) : data, { headers });
+  } catch {
+    return NextResponse.json(
+      { error: 'NASA encounter data is temporarily unavailable.', code: ERROR_CODES.API_ERROR },
+      { status: 502, headers },
     );
   }
 }

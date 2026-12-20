@@ -1,25 +1,62 @@
 // JPL-derived low-overhead orbital mechanics for the interactive scene.
 //
 // Coefficients come from JPL Solar System Dynamics' "Approximate Positions of
-// the Planets" model (Table 2a/2b). The model is valid from 3000 BC to 3000 AD
-// and is well suited to an interactive visualization. High-precision mission
-// work should use JPL Horizons instead.
+// the Planets" model. Table 1 gives
+// tighter fits for the modern era. Tables 2a and 2b cover the rest of the
+// 3000 BC to 3000 AD interval. See docs/astronomy.md for accuracy limits.
 
 export const J2000_JULIAN_DATE = 2451545.0;
 export const JULIAN_CENTURY_DAYS = 36525;
 export const MS_PER_DAY = 86_400_000;
 
-// Preserve the previous app's useful visual pacing while making every body's
-// motion share one physical simulation clock. At 1x, an Earth year takes about
-// 62.8 real seconds; relative orbital and rotational periods remain physical.
-export const SIMULATION_DAYS_PER_SECOND = 365.25 / (Math.PI * 2 / 0.1);
+// The UI expresses playback speed in simulated hours per real second.
+export const SIMULATION_DAYS_PER_SECOND = 1 / 24;
 
 const DEG_TO_RAD = Math.PI / 180;
 const TWO_PI = Math.PI * 2;
+export const AU_KM = 149_597_870.7;
+const SOLAR_GM_KM3_S2 = 132_712_440_041.27942; // JPL DE440, km³/s²
+const MODERN_START = 2378496.5; // 1800-01-01
+const MODERN_END = 2469807.5; // 2050-01-01
 
 // [a (AU), e, I (deg), L (deg), longitude of perihelion (deg),
 //  longitude of ascending node (deg)]
-const JPL_ELEMENTS = {
+const MODERN_ELEMENTS = {
+  Mercury: {
+    base: [0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593],
+    rate: [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081],
+  },
+  Venus: {
+    base: [0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255],
+    rate: [0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418],
+  },
+  Earth: {
+    base: [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0],
+    rate: [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0],
+  },
+  Mars: {
+    base: [1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891],
+    rate: [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343],
+  },
+  Jupiter: {
+    base: [5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909],
+    rate: [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106],
+  },
+  Saturn: {
+    base: [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448],
+    rate: [-0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794],
+  },
+  Uranus: {
+    base: [19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503],
+    rate: [-0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589],
+  },
+  Neptune: {
+    base: [30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574],
+    rate: [0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664],
+  },
+};
+
+const LONG_RANGE_ELEMENTS = {
   Mercury: {
     base: [0.38709843, 0.20563661, 7.00559432, 252.25166724, 77.45771895, 48.33961819],
     rate: [0.0, 0.00002123, -0.00590158, 149472.67486623, 0.15940013, -0.12214182],
@@ -87,7 +124,10 @@ const solveEccentricAnomaly = (meanAnomaly, eccentricity) => {
 export const dateToJulianDate = (date) => date.getTime() / MS_PER_DAY + 2440587.5;
 
 const elementsAt = (bodyName, julianDate) => {
-  const source = JPL_ELEMENTS[bodyName];
+  const table = julianDate >= MODERN_START && julianDate < MODERN_END
+    ? MODERN_ELEMENTS
+    : LONG_RANGE_ELEMENTS;
+  const source = table[bodyName];
   if (!source) return null;
 
   const centuries = (julianDate - J2000_JULIAN_DATE) / JULIAN_CENTURY_DAYS;
@@ -128,10 +168,10 @@ const writeCoordinatesFromEccentricAnomaly = (elements, eccentricAnomaly, target
   const z = sinPerihelion * sinInclination * xPrime + cosPerihelion * sinInclination * yPrime;
 
   // JPL coordinates are ecliptic x/y with z normal to the ecliptic. Three.js
-  // uses y as the scene's vertical axis, so map (x, y, z) -> (x, z, y).
+  // uses +y as north. A proper rotation (x, z, -y) preserves handedness.
   target[0] = x * scale;
   target[1] = z * scale;
-  target[2] = y * scale;
+  target[2] = -y * scale;
   return target;
 };
 
@@ -144,6 +184,10 @@ export const setVisualPlanetPosition = (bodyName, julianDate, visualSemiMajorAxi
     return target;
   }
 
+  return writePosition(elements, target, visualSemiMajorAxis / elements.a);
+};
+
+const writePosition = (elements, target, scale) => {
   let meanAnomaly = elements.meanLongitude - elements.longitudePerihelion;
   if (elements.correction) {
     const [b, c, s, f] = elements.correction;
@@ -153,7 +197,6 @@ export const setVisualPlanetPosition = (bodyName, julianDate, visualSemiMajorAxi
 
   meanAnomaly = wrapRadians(meanAnomaly);
   const eccentricAnomaly = solveEccentricAnomaly(meanAnomaly, elements.e);
-  const scale = visualSemiMajorAxis / elements.a;
   return writeCoordinatesFromEccentricAnomaly(elements, eccentricAnomaly, target, scale);
 };
 
@@ -193,13 +236,20 @@ export const getOrbitalSnapshot = (bodyName, julianDate) => {
   if (!elements) return null;
 
   const position = [0, 0, 0];
-  setVisualPlanetPosition(bodyName, julianDate, elements.a, position);
+  writePosition(elements, position, 1);
   const distanceAu = Math.hypot(position[0], position[1], position[2]);
+
+  // Two-body vis-viva speed uses physical distances, independent of scene scale.
+  const orbitalSpeedKmS = Math.sqrt(
+    (SOLAR_GM_KM3_S2 / AU_KM) * (2 / distanceAu - 1 / elements.a)
+  );
 
   return {
     semiMajorAxisAu: elements.a,
     eccentricity: elements.e,
     inclinationDegrees: elements.inclination / DEG_TO_RAD,
     heliocentricDistanceAu: distanceAu,
+    heliocentricDistanceKm: distanceAu * AU_KM,
+    orbitalSpeedKmS,
   };
 };

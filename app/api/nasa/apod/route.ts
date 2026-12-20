@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nasaLogger } from '@/lib/logger';
-import { env } from '@/lib/env';
 import { checkNasaRateLimit, getRateLimitHeaders } from '@/lib/rate-limiter';
 import { dateSchema } from '@/lib/validation';
 import { handleError, AppError, ERROR_CODES } from '@/lib/app-error';
@@ -16,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     if (date) {
       const validationResult = dateSchema.safeParse(date);
-      if (!validationResult.success) {
+      if (!validationResult.success || new Date(date).toISOString().slice(0, 10) !== date) {
         throw new AppError(
           `Invalid date format: ${date}`,
           ERROR_CODES.VALIDATION_ERROR,
@@ -54,9 +53,10 @@ export async function GET(request: NextRequest) {
 
     nasaLogger.debug(`Fetching APOD${date ? ` for date: ${date}` : ''}`);
 
-    const url = new URL(APOD_ENDPOINT);
-    url.searchParams.set('api_key', env.NASA_API_KEY);
-    if (date) url.searchParams.set('date', date);
+    // NASA Science serves one record at /YYMMDD and a list at the collection URL.
+    const stamp = date ? date.slice(2).replaceAll('-', '') : '';
+    const url = new URL(stamp, APOD_ENDPOINT);
+    const lifetime = date ? CACHE_DURATION : 900;
 
     const response = await fetchNasaResource(
       url,
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
           'User-Agent': 'Solar-System-Emulator/1.0',
           Accept: 'application/json',
         },
-        next: { revalidate: CACHE_DURATION },
+        next: { revalidate: lifetime },
       },
       { timeoutMs: 7_000, retries: 1 }
     );
@@ -80,7 +80,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const data = await response.json();
+    const payload = await response.json();
+    const data = Array.isArray(payload) ? payload[0] : payload;
+    if (!data?.date || !data.title || !(data.hdurl || data.url) || (date && date !== data.date)) {
+      throw new AppError('Invalid NASA APOD response', ERROR_CODES.API_ERROR, 502,
+        'The requested astronomy picture is unavailable.');
+    }
     const normalized = {
       date: data.date,
       title: data.title,
@@ -99,7 +104,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(normalized, {
       headers: {
-        'Cache-Control': `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate=${CACHE_DURATION}`,
+        'Cache-Control': `public, s-maxage=${lifetime}, stale-while-revalidate=60`,
         ...rateLimitHeaders,
       },
     });

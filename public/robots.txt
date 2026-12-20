@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://solar-system.ajayprakash.dev/sitemap.xml
+Sitemap: https://solar-system-emulator.ajayprakash.dev/sitemap.xml
