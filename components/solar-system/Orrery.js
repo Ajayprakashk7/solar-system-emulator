@@ -12,7 +12,15 @@ import Globe from './celestial/Globe';
 import CelestialSky from './celestial/CelestialSky';
 import AsteroidBelt from './celestial/AsteroidBelt';
 import Moons from './celestial/Moons';
-import { Scene3DErrorBoundary } from './Scene3DErrorBoundary';
+
+// Loading the JavaScript does not mean the canvas has drawn a planet yet.
+// Check the previous frame and unmount this listener once the view is ready.
+function FirstFrame({ onReady }) {
+  useFrame(({ gl }) => {
+    if (gl.info.render.triangles > 0) onReady();
+  });
+  return null;
+}
 
 // Allow a sustained slow device to reduce the 3D buffer independently of
 // the HUD. A bounded step and cooldown avoid resolution changes on hitches.
@@ -147,19 +155,18 @@ export default function Orrery(props) {
   const [limit, setLimit] = useState(2);
   const dpr = props.immersive ? Math.min(limit, settings.pixelRatio) : settings.pixelRatio;
   return (
-    <Scene3DErrorBoundary>
-      <Canvas
-        onCreated={({ gl }) => setSettings(getOptimalSettings(gl.getContext()))}
-        frameloop={props.obscured ? 'demand' : 'always'}
-        orthographic
-        flat
-        camera={{ position: [0, 0, 100], near: 0.01, far: 220 }}
-        dpr={dpr}
-        gl={{ alpha: true, antialias: settings.antialias, powerPreference: settings.powerPreference }}
-      >
-        {props.immersive && <FlightQuality limit={setLimit} tier={settings.tier} />}
-        <Stage {...props} settings={settings} />
-      </Canvas>
-    </Scene3DErrorBoundary>
+    <Canvas
+      onCreated={({ gl }) => setSettings(getOptimalSettings(gl.getContext()))}
+      frameloop={props.obscured ? 'demand' : 'always'}
+      orthographic
+      flat
+      camera={{ position: [0, 0, 100], near: 0.01, far: 220 }}
+      dpr={dpr}
+      gl={{ alpha: true, antialias: settings.antialias, powerPreference: settings.powerPreference }}
+    >
+      {props.onReady && <FirstFrame onReady={props.onReady} />}
+      {props.immersive && <FlightQuality limit={setLimit} tier={settings.tier} />}
+      <Stage {...props} settings={settings} />
+    </Canvas>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Orbit, Play, Square, X } from 'lucide-react';
 import bodies from '../lib/planetsData';
+import thumbnails from '../lib/overview.json';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 import { getOrbitalSnapshot, MS_PER_DAY } from '../lib/orbitalMechanics';
 
@@ -87,7 +88,7 @@ export default function FlightDeck({ target, fly, step, overview, touring, toggl
                 }}
               >
                 <span className="thumb" data-body={b.name}>
-                  <span style={{ backgroundImage: 'url(' + b.texturePath + ')' }} />
+                  <span style={{ backgroundImage: 'url(' + thumbnails[b.texturePath] + ')' }} />
                 </span>
                 {b.name}
               </button>

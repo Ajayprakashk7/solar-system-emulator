@@ -141,6 +141,8 @@ The speaker starts muted. Tap once to play the current track and follow your sel
 
 The immersive sky uses a NASA Milky Way map and 1,605 stars from HYG v4.2. Earth’s clouds use a static NASA mosaic. The inspection lighting and shadows are illustrative. See the [imagery credits and catalogue license](public/sky/stars.txt).
 
+The thumbnail strip and distant worlds share small maps bundled with the scene. Larger textures load independently as a world approaches the camera. Run `node scripts/build-overview.mjs` after replacing an image in `public/images/bodies` to regenerate the small maps.
+
 ## Controls
 
 | Action | Desktop | Mobile |

@@ -1,156 +1,62 @@
 'use client';
 
-import { Component, ReactNode, ErrorInfo } from 'react';
+import { Component, type ReactNode, type ErrorInfo } from 'react';
+import { ArrowUpRight, Orbit, RotateCcw } from 'lucide-react';
 import { renderLogger } from '@/lib/logger';
 
-interface Scene3DErrorBoundaryProps {
-  children: ReactNode;
-  fallback?: ReactNode;
-}
+// The controls and the canvas are one interaction surface. If WebGL fails,
+// remove both so the navigation never obscures the recovery actions.
+export class Scene3DErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
 
-interface Scene3DErrorBoundaryState {
-  hasError: boolean;
-  error: Error | null;
-  errorInfo: ErrorInfo | null;
-}
-
-/**
- * Error boundary specifically for 3D scene components
- * Provides graceful degradation with FallbackSolarSystem
- */
-export class Scene3DErrorBoundary extends Component<
-  Scene3DErrorBoundaryProps,
-  Scene3DErrorBoundaryState
-> {
-  constructor(props: Scene3DErrorBoundaryProps) {
-    super(props);
-    this.state = {
-      hasError: false,
-      error: null,
-      errorInfo: null,
-    };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
 
-  static getDerivedStateFromError(error: Error): Partial<Scene3DErrorBoundaryState> {
-    return {
-      hasError: true,
-      error,
-    };
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    renderLogger.error('Unable to render the 3D scene', { error, componentStack: info.componentStack });
   }
-
-  componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    renderLogger.error('3D Scene Error Boundary caught error:', {
-      error,
-      errorInfo,
-      componentStack: errorInfo.componentStack,
-    });
-
-    this.setState({
-      error,
-      errorInfo,
-    });
-  }
-
-  handleReset = () => {
-    this.setState({
-      hasError: false,
-      error: null,
-      errorInfo: null,
-    });
-
-    // Reload the page to reset WebGL context
-    if (typeof window !== 'undefined') {
-      window.location.reload();
-    }
-  };
 
   render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
-
-      // Default fallback UI
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-black">
-          <div className="max-w-2xl rounded-lg bg-gray-900 p-8 text-center shadow-xl">
-            <div className="mb-6">
-              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-red-500/10">
-                <svg
-                  className="h-10 w-10 text-red-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-              </div>
-              <h2 className="mb-2 text-2xl font-bold text-red-500">3D Rendering Error</h2>
-              <p className="text-gray-400">
-                The 3D solar system visualization encountered an error
-              </p>
-            </div>
-
-            {this.state.error && (
-              <div className="mb-6 rounded-lg bg-black/50 p-4 text-left">
-                <p className="mb-2 font-mono text-sm text-red-400">
-                  {this.state.error.message}
-                </p>
-                {process.env.NODE_ENV === 'development' && this.state.errorInfo && (
-                  <details className="mt-2">
-                    <summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-400">
-                      Component Stack
-                    </summary>
-                    <pre className="mt-2 max-h-40 overflow-auto text-xs text-gray-500">
-                      {this.state.errorInfo.componentStack}
-                    </pre>
-                  </details>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-4">
-              <p className="text-sm text-gray-400">
-                This might be due to:
-              </p>
-              <ul className="text-left text-sm text-gray-400">
-                <li className="mb-2">• WebGL compatibility issues with your browser</li>
-                <li className="mb-2">• Insufficient GPU memory or resources</li>
-                <li className="mb-2">• Browser extensions blocking 3D rendering</li>
-                <li className="mb-2">• Hardware acceleration is disabled</li>
-              </ul>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-                <button
-                  onClick={this.handleReset}
-                  className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
-                >
-                  Reload Page
-                </button>
-                <a
-                  href="https://get.webgl.org/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg bg-gray-700 px-6 py-3 font-semibold text-white transition-colors hover:bg-gray-600"
-                >
-                  Check WebGL Support
-                </a>
-              </div>
-
-              <p className="mt-6 text-xs text-gray-500">
-                If the problem persists, try using a different browser or updating your graphics drivers
-              </p>
-            </div>
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div
+        className="h-[100dvh] overflow-y-auto bg-cover bg-center text-white"
+        style={{
+          backgroundImage: 'linear-gradient(#02040bc9, #020409f5), url(/images/background/dust.webp)',
+        }}
+      >
+        <section
+          className="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center px-6 py-8 text-center"
+          aria-labelledby="scene-error"
+        >
+          <Orbit size={40} strokeWidth={1.25} className="mb-5 text-[#ffac5f]" aria-hidden="true" />
+          <h1 id="scene-error" className="text-3xl font-medium tracking-tight sm:text-4xl">
+            The 3D view couldn’t start
+          </h1>
+          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-[#c2c8d5]">
+            Reload the scene to try again. If it still won’t open, check that your browser supports
+            WebGL 2 and has hardware acceleration enabled.
+          </p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3 text-sm font-medium">
+            <button
+              onClick={() => window.location.reload()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff9d42] px-5 text-black hover:bg-[#ffc78d]"
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              Reload scene
+            </button>
+            <a
+              href="https://get.webgl.org/webgl2/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 px-5 hover:bg-white/10"
+            >
+              Check WebGL 2 <ArrowUpRight size={16} aria-hidden="true" />
+            </a>
           </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
+        </section>
+      </div>
+    );
   }
 }

@@ -177,6 +177,45 @@ test('Earth flybys explains a feed outage and keeps navigation usable', async ({
   await expect(button('System')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('planets are pickable while the high-resolution images are still loading', async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Hold the real network requests until after picking the Sun on the canvas.
+  // Tapping a text label would also work when the 3D objects are missing.
+  const { promise, resolve } = Promise.withResolvers();
+  const pending = [];
+  await page.route('**/images/bodies/*.webp', async (route) => {
+    pending.push(new URL(route.request().url()).pathname);
+    await promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    await button('Pause simulation').click();
+    await button('System').click();
+    await button('Immersive').click();
+    await expect(button('Sun')).toBeVisible();
+    await button('View settings').click();
+    await page.getByLabel('World names').uncheck();
+    await page.keyboard.press('Escape');
+    const canvas = page.locator('canvas');
+    const position = { x: 195, y: Math.round(844 * 0.42) };
+    if (isMobile) await canvas.tap({ position });
+    else await canvas.click({ position });
+    await expect(page.locator('.telemetry h1')).toHaveText('Sun');
+    await expect.poll(() => pending).toContain('/images/bodies/sun_2k.webp');
+    expect(new Set(pending).size).toBe(pending.length);
+    expect(pending).not.toContain('/images/bodies/earth-clouds.webp');
+  } finally {
+    resolve();
+  }
+  await expect(page.getByRole('button', { name: 'Flight overview' })).toBeVisible();
+});
+
 test('immersive controls allow direct flights, star names and manual tour takeover', async ({
   page,
 }) => {

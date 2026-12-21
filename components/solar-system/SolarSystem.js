@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import bodies from './lib/planetsData';
+import overview from './lib/overview.json';
 import Orrery from './Orrery';
 import { defaultView, resetView, zoomBy } from './motion/useGestures';
 import SolarSystemProviders from './SolarSystemProviders';
@@ -72,7 +73,7 @@ function Mark({ logo = false }) {
   );
 }
 
-function Explorer() {
+function Explorer({ onReady }) {
   const [selected, select] = useSelectedPlanet();
   const { cameraState, setCameraState } = useCameraContext();
   const details = cameraState === 'DETAIL_VIEW';
@@ -257,6 +258,7 @@ function Explorer() {
       }
     >
       <Orrery
+        onReady={onReady}
         {...options}
         {...{
           body,
@@ -533,7 +535,7 @@ function Explorer() {
               onClick={() => pick(b, b === body)}
             >
               <span className="thumb" data-body={b.name}>
-                <span style={{ backgroundImage: 'url(' + b.texturePath + ')' }} />
+                <span style={{ backgroundImage: 'url(' + overview[b.texturePath] + ')' }} />
               </span>
               {b.name}
             </button>
@@ -557,10 +559,10 @@ function Explorer() {
   );
 }
 
-export default function SolarSystem() {
+export default function SolarSystem({ onReady }) {
   return (
     <SolarSystemProviders>
-      <Explorer />
+      <Explorer onReady={onReady} />
     </SolarSystemProviders>
   );
 }

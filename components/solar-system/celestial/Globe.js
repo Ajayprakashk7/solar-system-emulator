@@ -1,10 +1,12 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { DoubleSide, Matrix4, Ray, Sphere, TextureLoader, Vector3 } from 'three';
 import { ringRadius } from '../lib/geometry.mjs';
 import { getAxialRotationAngle } from '../lib/orbitalMechanics';
+import overview from '../lib/overview.json';
+import bodies from '../lib/planetsData';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 
 const vertex = `
@@ -153,13 +155,33 @@ function pickGlobe(raycaster, intersections) {
     intersections.push({ distance, point: hit.clone(), object: this });
 }
 
+// Start decoding the embedded maps while the renderer initializes. The
+// first render can reuse them without waiting for a Suspense retry.
+const surfaces = bodies.map((body) => {
+  const paths = [body.texturePath];
+  if (body.rings) paths.push('/images/bodies/saturn_ring_line_2k.webp');
+  if (body.id === 3) paths.push('/images/bodies/earth-clouds.webp');
+  const small = paths.map((path) => overview[path]);
+  if (typeof window !== 'undefined') useLoader.preload(TextureLoader, small);
+  return { paths, small };
+});
+
 export default function Globe({ body, spheres, objectRef, onPick, sunlight }) {
   const spin = useRef();
   const { currentJulianDateRef } = useSimulationClock();
-  const [albedo, detailMap] = useLoader(TextureLoader, [
-    body.texturePath,
-    body.id === 3 ? '/images/bodies/earth-clouds.webp' : '/images/bodies/saturn_ring_line_2k.webp',
-  ]);
+  // The small maps are bundled with the UI. The first frame is textured
+  // and pickable even when the high-resolution files are still in transit.
+  const { paths, small } = surfaces[body.id];
+  const initial = useLoader(TextureLoader, small);
+  const [[albedo, detailMap = null], setMaps] = useState(initial);
+  const requested = useRef(null);
+  useEffect(
+    () => () => {
+      requested.current?.forEach((texture) => texture.dispose());
+      requested.current = null;
+    },
+    [],
+  );
   const uniforms = useMemo(
     () => ({
       albedo: { value: albedo },
@@ -174,6 +196,17 @@ export default function Globe({ body, spheres, objectRef, onPick, sunlight }) {
     if (!group?.visible) return;
     const depth = camera.isPerspectiveCamera ? camera.position.distanceTo(group.position) : 1;
     const pixels = (size.height * camera.projectionMatrix.elements[5] * group.scale.x) / (2 * depth);
+    // Request each larger map only once, as the world comes into view.
+    // Clouds and rings can finish independently of their planet's surface.
+    if (pixels >= 16 && !requested.current) {
+      const loader = new TextureLoader();
+      requested.current = paths.map((path, i) =>
+        loader.load(path, (texture) => {
+          if (requested.current?.[i] !== texture) return;
+          setMaps((prior) => prior.map((map, j) => (i === j ? texture : map)));
+        }),
+      );
+    }
     spin.current.geometry = spheres[pixels < 16 ? 0 : pixels < 65 ? 1 : 2];
     spin.current.rotation.y = getAxialRotationAngle(
       body.displayStats.rotationPeriod,
