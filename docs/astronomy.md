@@ -22,3 +22,16 @@ The reference data was checked on 20 December 2026. The numbers describe physica
 ## Reference checks
 
 Run `npm run test:science`. The regression data comes from [Horizons vector tables](https://ssd-api.jpl.nasa.gov/doc/horizons.html) using DE441. Query target IDs 1 through 8 separately, with center `500@10` (Sun), geometric vectors, J2000 ecliptic frame, output units `KM-S`, vector table 2 and TDB Julian dates 2461394.5 and 2634166.25. The test compares the first position vector, its distance and the norm of the velocity, then checks the second distance against the long-range solution. The tolerances apply to these example epochs only.
+
+## Immersive sky
+
+The Milky Way layer comes from [Deep Star Maps 2020](https://science.nasa.gov/svs/deep-star-maps-2020/).
+[HYG v4.2](https://www.astronexus.com/projects/hyg) supplies 1,605 stars brighter than visual magnitude 5 with a Hipparcos identifier and a measured B−V index. The scene uses a compressed magnitude response and an illustrative color ramp. The optional labels identify up to eight unobscured stars from 86 bright, named stars in the field of view. The sky remains fixed at J2000 and omits proper motion and parallax.
+
+Run `python3 scripts/build-stars.py public/sky` to reproduce the two catalogue files. Add `--iau IAU-CSN.txt` with the [IAU name catalogue](https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt) to verify the names, identifiers and directions. The derived data files are CC BY-SA 4.0. See [source credits and processing notes](../public/sky/stars.txt).
+
+The overview intentionally exaggerates planet sizes. While a world is in focus, the other bodies shrink to keep the destination visible. This camera adjustment leaves orbital positions and reported measurements unchanged. The tilted Earth uses a static [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-2181/) cloud layer. The original cloud_combined_8192.tif from the [NASA archive](https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_8192.tif) was obtained from a [preserved copy with a matching checksum](https://github.com/voltura/voltura-worlds/blob/main/assets/orbit/ATTRIBUTION.md) and resized to 2,048 × 1,024 pixels.
+
+## Earth flybys
+
+The relative NASA NeoWs feed spans seven UTC dates beginning today. The list hides past approaches, uses each object's Earth-relative speed and nominal center-to-center distance at closest approach, and shows diameter bounds when available. The comparison uses the [CNEOS lunar distance](https://cneos.jpl.nasa.gov/glossary/LD.html) of 384,400 km. The data describe predicted encounters and do not give impact probabilities. An object's link opens its JPL Small-Body Database entry. The [JPL close-approach table](https://cneos.jpl.nasa.gov/ca/) has additional data, including uncertainty.

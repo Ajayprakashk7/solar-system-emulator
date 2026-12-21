@@ -23,7 +23,7 @@ const approaches = Object.values(raw.near_earth_objects)
   .flatMap((body) =>
     body.close_approach_data
       .filter((event) => event.orbiting_body === 'Earth')
-      .map((event) => ({ id: body.id, ...event })),
+      .map((event) => ({ id: body.id, sizes: body.estimated_diameter?.meters, ...event })),
   );
 assert.equal(encounters.length, approaches.length);
 for (const [i, item] of encounters.entries()) {
@@ -34,6 +34,12 @@ for (const [i, item] of encounters.entries()) {
   assert.ok(event, 'Missing original observation for ' + item.name);
   assert.equal(item.distanceKm, Number(event.miss_distance.kilometers));
   assert.equal(item.speedKmS, Number(event.relative_velocity.kilometers_per_second));
+  if (event.sizes) {
+    assert.deepEqual(item.diameterM, {
+      min: event.sizes.estimated_diameter_min,
+      max: event.sizes.estimated_diameter_max,
+    });
+  }
   if (i) assert.ok(encounters[i - 1].approachTime <= item.approachTime);
 }
 console.log('Verified', encounters.length, 'Earth encounters from', startDate, 'through', endDate);

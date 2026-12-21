@@ -71,8 +71,8 @@ export default function AsteroidBelt({ asteroidCount = 500 }) {
   return (
     <group ref={groupRef}>
       <instancedMesh ref={meshRef} args={[null, null, asteroidCount]} frustumCulled>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#aa9680" roughness={0.9} metalness={0.1} />
+        <octahedronGeometry args={[1, 0]} />
+        <meshLambertMaterial color="#b4a08a" transparent opacity={0.8} depthWrite={false} />
       </instancedMesh>
     </group>
   );

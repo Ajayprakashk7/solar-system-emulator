@@ -15,6 +15,15 @@ const feedSchema = z.object({
       z.object({
         id: z.string().regex(/^\d+$/),
         name: z.string().min(1),
+        estimated_diameter: z
+          .object({
+            meters: z.object({
+              estimated_diameter_min: z.number().positive(),
+              estimated_diameter_max: z.number().positive(),
+            }),
+          })
+          .nullish()
+          .catch(undefined),
         close_approach_data: z.array(
           z.object({
             orbiting_body: z.string(),
@@ -37,9 +46,14 @@ function normalize(feed: z.infer<typeof feedSchema>, startDate: string, endDate:
         const approachTime = new Date(approach.epoch_date_close_approach).toISOString();
         const day = approachTime.slice(0, 10);
         if (day < startDate || day > endDate) return [];
+        const sizes = body.estimated_diameter?.meters;
         return [
           {
             id: body.id,
+            diameterM:
+              sizes && sizes.estimated_diameter_min <= sizes.estimated_diameter_max
+                ? { min: sizes.estimated_diameter_min, max: sizes.estimated_diameter_max }
+                : undefined,
             name: body.name,
             approachTime,
             distanceKm: approach.miss_distance.kilometers,

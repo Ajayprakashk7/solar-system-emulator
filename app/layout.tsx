@@ -3,6 +3,7 @@ import '@fontsource-variable/dm-sans/index.css';
 import './globals.css';
 import './explorer.css';
 import './flight.css';
+import './encounters.css';
 import { env } from '@/lib/env';
 import { ErrorBoundary } from '@/lib/error-handler';
 

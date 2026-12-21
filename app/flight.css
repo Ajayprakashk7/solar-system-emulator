@@ -36,8 +36,36 @@
     min-height: 29px;
   }
 }
-.immersive.system:before {
-  background: #03071442;
+.explorer.immersive {
+  background: #020409;
+}
+.explorer.immersive:before {
+  display: none;
+}
+.explorer .marker {
+  will-change: transform;
+  touch-action: none;
+  user-select: none;
+}
+.star-names {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.star-names span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  color: #cee0ffb8;
+  text-shadow: 0 1px 4px black;
+  white-space: nowrap;
+}
+.sky-credit {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .immersive:after {
   background: linear-gradient(#01040a6b, transparent 22%, transparent 57%, #000b 98%);
@@ -60,8 +88,7 @@
   white-space: nowrap;
 }
 .exit-flight svg,
-.flight-actions svg,
-.encounters svg {
+.flight-actions svg {
   height: 18px;
   width: 18px;
 }
@@ -76,8 +103,7 @@
   gap: 15px;
   text-shadow: 0 1px 9px #000;
 }
-.telemetry small,
-.encounters small {
+.telemetry small {
   font:
     500 12px/1.35 ui-monospace,
     monospace;
@@ -85,8 +111,7 @@
   color: #ffac5f;
   letter-spacing: 0.08em;
 }
-.telemetry h1,
-.encounters h2 {
+.telemetry h1 {
   letter-spacing: -0.04em;
   font-size: clamp(30px, 3.5vw, 65px);
   line-height: 1.1;
@@ -230,72 +255,6 @@
     width: 29px;
   }
 }
-.encounters {
-  width: min(480px, 94vw);
-  max-height: 86dvh;
-  margin: auto;
-  border: 1px solid #fff3;
-  border-radius: 22px;
-  background: #090c12;
-  color: white;
-  padding: 0;
-  overscroll-behavior: contain;
-}
-.encounters::backdrop {
-  background: #000a;
-  backdrop-filter: blur(8px);
-}
-.encounters section {
-  padding: 22px;
-}
-.encounters header {
-  position: sticky;
-  top: 0;
-  padding: 20px 0 14px;
-  margin-top: -20px;
-  background: #090c12;
-}
-.encounters header button {
-  display: grid;
-  place-items: center;
-  float: right;
-  width: 38px;
-  height: 38px;
-  border: 1px solid #fff3;
-  border-radius: 50%;
-}
-.encounters h2 {
-  font-size: 32px;
-}
-.encounters p,
-.encounters time {
-  font-size: 14px;
-  color: #c6c8cd;
-  line-height: 1.45;
-}
-.encounters li {
-  border-top: 1px solid #fff2;
-  padding: 14px 0;
-}
-.encounters ul {
-  margin: 14px 0;
-}
-.encounters a,
-.encounters p button {
-  color: #ffac5f;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.encounters li a {
-  font-size: 15px;
-}
-.encounters time {
-  display: block;
-  font-variant-numeric: tabular-nums;
-  margin: 4px 0;
-}
-
 @media (max-width: 360px) and (orientation: portrait) {
   .system .views {
     width: 94%;
@@ -306,5 +265,115 @@
   .system .views .enter-flight,
   .system .views .flybys {
     padding-inline: 20px;
+  }
+}
+.telemetry h1 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+  letter-spacing: inherit;
+  pointer-events: auto;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.telemetry h1 svg {
+  width: 0.6em;
+  height: 0.6em;
+  color: #c5cbd3;
+}
+.telemetry h1 button:hover svg {
+  color: var(--orange);
+}
+.destinations {
+  --disc: clamp(52px, 9dvh, 75px);
+  pointer-events: auto;
+  width: min(390px, 94vw);
+  max-height: calc(100dvh - 30px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 0;
+  border-radius: 22px;
+  border: 1px solid #fff3;
+  background: #0c0e13f8;
+  color: white;
+  text-shadow: none;
+}
+.destinations::backdrop {
+  background: #0009;
+}
+.destinations > div {
+  padding: 14px 16px 22px;
+}
+.destinations header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 2px 12px 8px;
+  font-size: 24px;
+}
+.destinations header button {
+  border: 1px solid #fff3;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.destinations header svg {
+  width: 18px;
+}
+.destinations nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  font-size: 14px;
+}
+.destinations nav button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 0 11px;
+  border-radius: 14px;
+}
+.destinations button:hover {
+  background: #fff1;
+}
+.destinations [aria-pressed='true'] {
+  background: #ff9d4214;
+  color: #ffad64;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .destinations {
+    --disc: 36px;
+    width: min(460px, 94vw);
+  }
+  .destinations nav button {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px;
+  }
+  .destinations nav {
+    font-size: 13px;
+  }
+  .telemetry h1 button {
+    min-height: 32px;
+  }
+}
+.immersive.system .zoom [aria-pressed='true'] {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: #321a09;
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .immersive.system .zoom {
+    bottom: calc(50% - 58px);
+  }
+  .immersive.system .zoom button {
+    width: 32px;
+    height: 32px;
+  }
+  .flight-deck {
+    gap: 5px;
   }
 }

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { DoubleSide, TextureLoader } from 'three';
+import { DoubleSide, Matrix4, Ray, Sphere, TextureLoader, Vector3 } from 'three';
 import { ringRadius } from '../lib/geometry.mjs';
 import { getAxialRotationAngle } from '../lib/orbitalMechanics';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
@@ -29,10 +29,10 @@ void main(){
 const common = `
 varying vec2 tex;
 varying vec3 n, axis, local, point;
-uniform sampler2D bands;
+uniform sampler2D detailMap;
 varying vec3 lightDir;
 float opacityAt(float r){
-  return texture2D(bands,vec2(clamp((r-1.12)/1.39,0.,1.),0.5)).a;
+  return texture2D(detailMap,vec2(clamp((r-1.12)/1.39,0.,1.),0.5)).a;
 }`;
 
 const surface =
@@ -88,10 +88,9 @@ void main(){
     direct *= 1.-.63*density*shadow;
   }
   if(body==3){
-    vec2 uv = vec2(10.*local.x+3.*local.z,44.*tex.y+5.*local.z);
-    float vortex=turbulence(uv*.42);
-    float clouds=turbulence(uv+vortex*5.);
-    color=mix(color*vec3(.88,1.03,1.27),vec3(1.),.86*smoothstep(.48,.77,clouds));
+    // Static NASA Blue Marble cloud cover, registered to the same global UVs.
+    float clouds=texture2D(detailMap,tex).r;
+    color=mix(color*vec3(.88,1.03,1.25),vec3(1.),smoothstep(.02,.86,clouds));
     color+=vec3(.04,.14,.34)*pow(1.-abs(normalV.z),1.4);
   }
   if(body==2) color = mix(color,vec3(.96,.69,.42),.36);
@@ -137,23 +136,45 @@ function Halo() {
   );
 }
 
-export default function Globe({ body, segments, onPick, sunlight }) {
+const sphere = new Sphere(new Vector3(), 1);
+const inverse = new Matrix4();
+const ray = new Ray();
+const hit = new Vector3();
+
+// Intersect a unit sphere in object space, including Saturn's polar
+// flattening. Pointer events no longer walk every triangle of every world.
+function pickGlobe(raycaster, intersections) {
+  if (!this.parent.parent.visible) return;
+  ray.copy(raycaster.ray).applyMatrix4(inverse.copy(this.matrixWorld).invert());
+  if (!ray.intersectSphere(sphere, hit)) return;
+  hit.applyMatrix4(this.matrixWorld);
+  const distance = raycaster.ray.origin.distanceTo(hit);
+  if (distance >= raycaster.near && distance <= raycaster.far)
+    intersections.push({ distance, point: hit.clone(), object: this });
+}
+
+export default function Globe({ body, spheres, objectRef, onPick, sunlight }) {
   const spin = useRef();
   const { currentJulianDateRef } = useSimulationClock();
-  const [albedo, bands] = useLoader(TextureLoader, [
+  const [albedo, detailMap] = useLoader(TextureLoader, [
     body.texturePath,
-    '/images/bodies/saturn_ring_line_2k.webp',
+    body.id === 3 ? '/images/bodies/earth-clouds.webp' : '/images/bodies/saturn_ring_line_2k.webp',
   ]);
   const uniforms = useMemo(
     () => ({
       albedo: { value: albedo },
-      bands: { value: bands },
+      detailMap: { value: detailMap },
       body: { value: body.id },
       sunlight: { value: sunlight },
     }),
-    [albedo, bands, body.id, sunlight],
+    [albedo, detailMap, body.id, sunlight],
   );
-  useFrame(() => {
+  useFrame(({ camera, size }) => {
+    const group = objectRef.current[body.id];
+    if (!group?.visible) return;
+    const depth = camera.isPerspectiveCamera ? camera.position.distanceTo(group.position) : 1;
+    const pixels = (size.height * camera.projectionMatrix.elements[5] * group.scale.x) / (2 * depth);
+    spin.current.geometry = spheres[pixels < 16 ? 0 : pixels < 65 ? 1 : 2];
     spin.current.rotation.y = getAxialRotationAngle(
       body.displayStats.rotationPeriod,
       currentJulianDateRef.current,
@@ -163,13 +184,18 @@ export default function Globe({ body, segments, onPick, sunlight }) {
     <>
       {body.isSun && <Halo />}
       <group rotation-z={body.tilt}>
-        <mesh ref={spin} scale-y={body.rings ? 0.91 : 1} onClick={onPick}>
-          <sphereGeometry args={[1, segments, segments / 2]} />
+        <mesh
+          ref={spin}
+          scale-y={body.rings ? 0.91 : 1}
+          onClick={onPick}
+          geometry={spheres[0]}
+          raycast={pickGlobe}
+        >
           <shaderMaterial uniforms={uniforms} vertexShader={vertex} fragmentShader={surface} />
         </mesh>
         {body.rings && (
           <mesh rotation-x={-Math.PI / 2} onClick={onPick}>
-            <ringGeometry args={[1.12, ringRadius, 384]} />
+            <ringGeometry args={[1.12, ringRadius, 256]} />
             <shaderMaterial
               uniforms={uniforms}
               vertexShader={vertex}
