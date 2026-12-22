@@ -1,0 +1,59 @@
+Bright stars in the Solar System Explorer
+
+stars.bin and stars.json are adaptations of the HYG Database v4.2 (2025)
+by David Nash / Astronexus, combining Hipparcos, the Yale Bright Star
+Catalogue and Gliese. Both the original database and these adapted data
+files are licensed under Creative Commons Attribution-ShareAlike 4.0
+International (CC BY-SA 4.0).
+https://www.astronexus.com/projects/hyg
+https://www.astronexus.com/projects/hyg-details
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes made for this explorer
+
+The subset retains 1,605 distinct Hipparcos IDs with apparent visual
+magnitude below 5 and a measured B−V colour index. It excludes the Sun.
+Entries are sorted by increasing magnitude, then by HYG ID. Each record
+holds five little-endian 32-bit floats with no header or padding.
+
+  0–2  Unit vector in the scene's right-handed frame
+    3  Apparent visual magnitude (smaller values are brighter)
+    4  B−V colour index in magnitudes
+
+We transformed J2000 equatorial positions to J2000 ecliptic coordinates
+using the JPL Horizons fixed obliquity of 84,381.448 arcseconds. Ecliptic
+(X, Y, Z) maps to Three.js (X, Z, −Y), with north along positive Y.
+The stars are fixed directions at infinity. Proper motion, parallax,
+variable brightness and atmospheric effects are omitted. Display colours
+and point sizes are illustrative.
+https://ssd.jpl.nasa.gov/horizons/manual.html
+
+The JSON maps 86 HYG proper names to zero-based record indices for stars
+brighter than magnitude 2.5. Names, Hipparcos IDs and sky directions were
+checked against the IAU Working Group on Star Names catalogue (2022-04-04).
+https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt
+
+The Python script build-stars.py reproduces both data files.
+
+Milky Way
+
+The background uses the celestial Milky Way layer from Deep Star Maps
+2020, visualized by Ernie Wright (USRA), NASA's Scientific Visualization
+Studio. The Gaia DR2 data are from the Gaia team / ESA. We resized the
+4K OpenEXR to a 3,072 × 1,536 WebP for the web. The shader adjusts contrast
+and rotates the celestial coordinates into the same frame as the stars.
+https://science.nasa.gov/svs/deep-star-maps-2020/
+
+Earth and asteroid imagery
+
+Earth's clouds are a static Blue Marble mosaic by Reto Stöckli, NASA
+Goddard Space Flight Center, with enhancements by Robert Simmon.
+https://science.nasa.gov/earth/earth-observatory/the-blue-marble-2181/
+
+The Earth flybys header uses Black Marble 2016, NASA's Scientific
+Visualization Studio, Miguel Román (NASA/GSFC) and Joshua Stevens (SSAI).
+The dotted line is illustrative. The generic asteroid icon is based on
+the OSIRIS-REx Bennu mosaic by NASA/Goddard/University of Arizona. It
+does not show the surface or size of the particular object in the row.
+https://science.nasa.gov/svs/black-marble-2016-rotating-globe/
+https://science.nasa.gov/resource/bennu-mosaic/

@@ -1,6 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useState } from 'react';
+import { Scene3DErrorBoundary } from '@/components/solar-system/Scene3DErrorBoundary';
 
 const OrbitalLoader = () => (
   <div className="relative mx-auto mb-6 h-14 w-14" aria-hidden="true">
@@ -14,7 +16,7 @@ const OrbitalLoader = () => (
 
 const LoadingScreen = () => (
   <div
-    className="flex min-h-[100dvh] w-full items-center justify-center bg-black px-6"
+    className="absolute inset-0 flex items-center justify-center bg-black px-6"
     role="status"
     aria-live="polite"
   >
@@ -31,17 +33,20 @@ const LoadingScreen = () => (
   </div>
 );
 
-// Three.js and browser APIs are client-only. The scene owns texture loading once
-// mounted, avoiding duplicate preload work and misleading progress indicators.
 const SolarSystem = dynamic(() => import('../components/solar-system/SolarSystem'), {
   ssr: false,
-  loading: LoadingScreen,
 });
 
 export default function SolarSystemPage() {
+  const [ready, setReady] = useState(false);
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-black">
-      <SolarSystem />
-    </div>
+    <Scene3DErrorBoundary>
+      <div className="relative h-[100dvh] w-full overflow-hidden bg-black">
+        <div inert={!ready} className={ready ? undefined : 'invisible'}>
+          <SolarSystem onReady={ready ? undefined : () => setReady(true)} />
+        </div>
+        {!ready && <LoadingScreen />}
+      </div>
+    </Scene3DErrorBoundary>
   );
 }

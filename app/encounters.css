@@ -1,0 +1,558 @@
+.encounters {
+  --edge: 28px;
+  --ink: #0c0e13;
+  --muted: #b7bdc9;
+  --line: #ffffff1a;
+  --sunlight: #ffac5f;
+  --rows: clamp(238px, 43dvh, 378px);
+  width: min(648px, 94vw);
+  max-width: 100vw;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #ffffff30;
+  border-radius: 24px;
+  background: var(--ink);
+  box-shadow: 0 20px 65px #000b;
+  color: white;
+  font-size: 14px;
+  font-weight: 450;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.encounters::backdrop {
+  background: #010206aa;
+  backdrop-filter: blur(8px);
+}
+.encounters section {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh, 760px);
+}
+.encounters section > * {
+  flex-shrink: 0;
+}
+.encounters svg:not(.encounter-arc) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.encounters header {
+  position: relative;
+  isolation: isolate;
+  padding: 30px var(--edge);
+  background:
+    linear-gradient(90deg, #080b11 23%, transparent 76%),
+    linear-gradient(transparent 60%, var(--ink)),
+    url('/images/background/black-marble.webp') no-repeat right -113px top -22px / 484px auto,
+    #000;
+}
+.encounter-arc {
+  position: absolute;
+  inset: 0 0 auto auto;
+  height: 100%;
+  width: 57%;
+  color: var(--sunlight);
+  z-index: -1;
+}
+.encounters header button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #fff4;
+  border-radius: 50%;
+  background: #05080ec7;
+}
+.encounters header small {
+  font:
+    500 12px/1.3 ui-monospace,
+    monospace;
+  color: var(--sunlight);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.encounters h2 {
+  font-size: 42px;
+  font-weight: 540;
+  letter-spacing: -0.04em;
+  margin: 8px 0;
+  line-height: 1.1;
+}
+.encounters header p,
+.encounter-source p {
+  color: var(--muted);
+}
+.encounter-week,
+.encounter-options,
+.encounter-options div,
+.encounter-source,
+.encounter-options button,
+.encounter-state button,
+.encounters a {
+  display: flex;
+  align-items: center;
+}
+.encounter-week,
+.encounter-options,
+.encounter-source {
+  margin-inline: var(--edge);
+  justify-content: space-between;
+}
+.encounter-week {
+  gap: 4px;
+  padding: 2px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.encounter-week button {
+  flex: 1;
+  border-radius: 13px;
+  font-size: 17px;
+  line-height: 1.55;
+  min-height: 54px;
+  font-weight: 550;
+}
+.encounter-week button:first-child {
+  font-size: 14px;
+}
+.encounter-week button span {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.encounter-week [aria-pressed='true'] {
+  background: #ffa353;
+  color: #190e03;
+  font-weight: 680;
+}
+.encounter-week [aria-pressed='true'] span {
+  color: inherit;
+}
+.encounter-options {
+  min-height: 48px;
+  font-weight: 540;
+}
+.encounter-options button {
+  gap: 3px;
+  padding: 0 10px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.encounter-options button:last-child {
+  padding-right: 0;
+}
+.encounter-options svg:not(.encounter-arc) {
+  width: 14px;
+  height: 14px;
+}
+.encounters a,
+.encounter-options [aria-pressed='true'] {
+  color: var(--sunlight);
+}
+.encounters a {
+  gap: 3px;
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 540;
+  min-height: 38px;
+}
+.encounters a svg:not(.encounter-arc) {
+  width: 15px;
+  height: 15px;
+}
+.encounters .encounter-list,
+.encounters .encounter-state {
+  flex-shrink: 1;
+  min-height: 0;
+  height: var(--rows);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff32 transparent;
+  padding: 0 var(--edge);
+}
+.encounter-list li + li {
+  border-top: 1px solid var(--line);
+}
+.encounter-list summary {
+  cursor: pointer;
+  list-style: none;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 30px 1.55fr 1fr 1fr 18px;
+  gap: 14px;
+  padding-block: 13px;
+  font-size: 15px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.encounter-list summary::-webkit-details-marker {
+  display: none;
+}
+.encounter-list summary:focus-visible,
+.encounters a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.asteroid-icon {
+  aspect-ratio: 1;
+  background: url('/images/background/asteroid.webp') center/contain no-repeat;
+  mix-blend-mode: screen;
+  filter: sepia(0.23) brightness(0.93);
+}
+.encounter-list li:nth-child(3n + 2) .asteroid-icon {
+  transform: rotate(32deg);
+}
+.encounter-list li:nth-child(3n) .asteroid-icon {
+  transform: rotate(-35deg);
+}
+.encounter-name {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.encounter-metric {
+  text-align: right;
+  white-space: nowrap;
+}
+.encounter-metric span,
+.encounter-list time {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+  margin-top: 3px;
+}
+.encounter-list summary svg {
+  color: var(--muted);
+}
+.encounter-list [open] summary svg {
+  transform: rotate(180deg);
+  color: var(--sunlight);
+}
+.encounter-list [open] .encounter-name {
+  color: var(--sunlight);
+}
+.encounter-info {
+  margin: 0 0 8px 44px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.encounter-info dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0 0 8px;
+}
+.encounter-info dd {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+.detail-speed {
+  display: none;
+}
+.encounter-source {
+  border-top: 1px solid var(--line);
+  gap: 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 6px 0;
+}
+.encounter-source a {
+  white-space: nowrap;
+}
+.encounters .encounter-state {
+  display: flex;
+  gap: 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+}
+.encounter-state svg:not(.encounter-arc) {
+  width: 28px;
+  height: 28px;
+}
+.encounter-state button {
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 30px;
+  border: 1px solid #fff4;
+  font-size: 14px;
+  color: white;
+}
+.encounter-state button svg:not(.encounter-arc) {
+  width: 15px;
+  height: 15px;
+}
+@media (hover: hover) {
+  .encounters button:hover:not([aria-pressed='true']) {
+    background-color: #ffffff0c;
+    color: #fff;
+  }
+  .encounter-options button:hover:not([aria-pressed='true']) {
+    background: none;
+  }
+  .encounter-list summary:hover .encounter-name,
+  .encounters a:hover {
+    color: #ffca99;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .encounter-loading {
+    animation: encounter-loading 1.6s linear infinite;
+  }
+  @keyframes encounter-loading {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .encounter-list summary svg {
+    transition: transform 0.16s;
+  }
+}
+@media (max-width: 610px) {
+  .encounters {
+    --edge: 18px;
+    --rows: clamp(210px, 50dvh, 535px);
+    width: 100%;
+    margin: auto auto 0;
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+    border-inline: 0;
+  }
+  .encounters section {
+    max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .encounters header {
+    padding: 25px var(--edge);
+    background-size:
+      auto,
+      auto,
+      288px auto;
+    background-position:
+      0 0,
+      0 0,
+      right -86px top -8px;
+  }
+  .encounters header small {
+    font-size: 10px;
+  }
+  .encounters h2 {
+    font-size: 32px;
+  }
+  .encounters header p {
+    font-size: 13px;
+  }
+  .encounter-week {
+    gap: 2px;
+    padding-bottom: 14px;
+  }
+  .encounter-week button {
+    font-size: 15px;
+    min-height: 52px;
+    border-radius: 11px;
+  }
+  .encounter-week button span {
+    font-size: 10px;
+  }
+  .encounter-options {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .encounter-options button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .encounter-list summary {
+    grid-template-columns: 26px 1fr auto 16px;
+    gap: 9px;
+    font-size: 14px;
+  }
+  .encounter-name {
+    font-size: 15px;
+  }
+  .encounter-speed {
+    display: none;
+  }
+  .detail-speed {
+    display: block;
+  }
+  .encounter-info {
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .encounter-info dl {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .encounter-info dd {
+    font-size: 13px;
+  }
+  .encounter-source {
+    font-size: 11px;
+  }
+  .encounter-source a {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .encounters {
+    --edge: 13px;
+  }
+  .encounters header {
+    background-position:
+      0 0,
+      0 0,
+      right -115px top -8px;
+  }
+  .encounter-arc {
+    mask-image: linear-gradient(90deg, transparent 12%, black 35%);
+  }
+  .encounter-list summary {
+    gap: 6px;
+    grid-template-columns: 22px 1fr auto 15px;
+  }
+  .encounter-list time,
+  .encounter-metric span {
+    font-size: 11px;
+  }
+  .encounter-metric {
+    font-size: 13px;
+  }
+  .encounter-info dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-height: 670px) {
+  .encounters header {
+    padding-block: 16px;
+    background-position:
+      0 0,
+      0 0,
+      right -116px top -32px;
+  }
+  .encounters h2 {
+    font-size: 30px;
+    margin: 3px 0;
+  }
+  .encounter-week {
+    padding-bottom: 8px;
+  }
+  .encounter-week button {
+    min-height: 44px;
+  }
+  .encounter-list summary {
+    padding-block: 10px;
+  }
+}
+@media (max-height: 500px) {
+  .encounters {
+    width: min(95vw, 648px);
+    margin: auto;
+    border-radius: 18px;
+    --edge: 18px;
+  }
+  .encounters section {
+    max-height: 95dvh;
+    padding: 0;
+  }
+  .encounters header {
+    padding-block: 12px;
+    background-position:
+      0 0,
+      0 0,
+      right -118px top -57px;
+  }
+  .encounters header button {
+    top: 6px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+  }
+  .encounters header small,
+  .encounter-arc {
+    display: none;
+  }
+  .encounters h2 {
+    display: inline;
+    font-size: 23px;
+  }
+  .encounters header p {
+    display: inline;
+    font-size: 12px;
+    margin-left: 12px;
+  }
+  .encounter-week {
+    padding: 0 0 4px;
+  }
+  .encounter-week button {
+    font-size: 14px;
+    line-height: 1.3;
+    min-height: 40px;
+  }
+  .encounter-week button span {
+    font-size: 10px;
+  }
+  .encounter-options,
+  .encounter-options button {
+    min-height: 34px;
+  }
+  .encounter-list summary {
+    padding-block: 6px;
+  }
+  .encounter-info {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 10px;
+    align-items: center;
+    font-size: 11px;
+    margin: 0 0 5px;
+  }
+  .encounter-info dl {
+    grid-column: 1/-1;
+    margin: 0;
+    justify-content: start;
+    gap: 8px 24px;
+  }
+  .encounter-info dd {
+    font-size: 12px;
+  }
+  .encounter-info a {
+    font-size: 11px;
+    min-height: 32px;
+  }
+  .encounter-source {
+    padding: 0;
+    font-size: 11px;
+  }
+  .encounter-source a {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .encounters .encounter-state {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .encounter-state > svg:not(.encounter-arc) {
+    display: none;
+  }
+  .encounter-state button {
+    min-height: 32px;
+  }
+}

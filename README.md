@@ -133,13 +133,15 @@ The opening portrait shows Saturn. Pick any thumbnail to fly to that body, then 
 The date control uses UTC. Playback starts at one simulated hour per second. Choose Real time or accelerate up to 30 days per second. The double arrows move one day in either direction. Use the settings menu for orbit paths, names and moons.
 In System, **Inner planets** brings Mercury through Mars closer. **Top view** looks down on the orbital plane. **Auto orbit** moves the camera independently of simulation time. Reset camera returns to the starting angle and stops camera rotation.
 
-Select **System → Immersive** to switch to a perspective view. Tap a world or its name to fly there. Drag or pinch to change the viewing angle and distance. Use the arrows to visit another world, **Take tour** to change destinations every ten seconds, or the eye icon to hide and restore the controls. **Exit immersive** or Escape returns to the map. Reduced motion disables automatic camera rotation and flight interpolation. Distances and orbital speeds are computed for the simulation time, independently of the scale of the scene. The optional **Light from the Sun** setting shows the illuminated side of each planet.
+Select **System → Immersive** to switch to a perspective view. Tap a world or its name to fly there. Open the title with the chevron to choose any destination directly. Drag to orbit, pinch to zoom, or pan with two fingers. **Auto orbit** circles the selected world. Touching the scene or using the camera controls takes over from a tour. Turn on **View settings → Bright star names** to identify stars. Use the arrows to visit another world, **Take tour** to change destinations every ten seconds, or the eye icon to hide and restore the controls. **Exit immersive** or Escape returns to the map. Reduced motion disables automatic camera rotation and flight interpolation. Distances and orbital speeds are computed for the simulation time, independently of the scale of the scene. The optional **Light from the Sun** setting shows the illuminated side of each planet.
 
-**System → Earth flybys** lists predicted asteroid approaches from NASA NeoWs for seven UTC dates starting today. This feed follows the calendar even if the simulation is paused or set to another year. NASA data can be rate-limited. An unavailable feed offers a retry and a direct link to JPL. Run `node scripts/check-nasa.mjs http://127.0.0.1:3000` against a running server to check live encounter, image and APOD responses.
+**System → Earth flybys** lists predicted asteroid approaches from NASA NeoWs for seven UTC dates starting today. Select a date, sort by **Soonest** or **Nearest**, and open any approach to compare its distance with the Moon’s orbit, see the estimated size when available, or visit JPL. This feed follows the calendar even if the simulation is paused or set to another year. NASA data can be rate-limited. An unavailable feed offers a retry and a direct link to JPL. Run `node scripts/check-nasa.mjs http://127.0.0.1:3000` against a running server to check live encounter, image and APOD responses.
 
 The speaker starts muted. Tap once to play the current track and follow your selection. System blends Voyager 1 plasma measurements with a musical drone. Mars features wind captured by the Perseverance microphone. The other tracks make mission measurements audible. Settings identifies each instrument and links to [audio sources, edits and licenses](public/audio/credits.html).
 
-Planet maps come from the original repository. The sky is an illustrative generated star field. The inspection lighting, cloud patterns and shadows are artistic. They do not predict local daylight or weather.
+The immersive sky uses a NASA Milky Way map and 1,605 stars from HYG v4.2. Earth’s clouds use a static NASA mosaic. The inspection lighting and shadows are illustrative. See the [imagery credits and catalogue license](public/sky/stars.txt).
+
+The thumbnail strip and distant worlds share small maps bundled with the scene. Larger textures load independently as a world approaches the camera. Run `node scripts/build-overview.mjs` after replacing an image in `public/images/bodies` to regenerate the small maps.
 
 ## Controls
 
@@ -148,7 +150,8 @@ Planet maps come from the original repository. The sky is an illustrative genera
 | Select body | Click | Tap |
 | Rotate view | Click + drag | Swipe |
 | Zoom | Scroll | Pinch |
-| Pan in System | Shift + drag | Two-finger drag |
+| Pan in System or Immersive | Shift + drag | Two-finger drag |
+| Immersive camera | W A S D orbit, + and − zoom | Drag and pinch |
 | Simulation speed | Speed control | Speed control |
 | Keyboard shortcuts | 0–8 select, ←/→ browse, H overview, R reset view, Space play/pause, ↑/↓ speed | — |
 

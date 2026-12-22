@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Orbit, Play, Square } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Orbit, Play, Square, X } from 'lucide-react';
+import bodies from '../lib/planetsData';
+import thumbnails from '../lib/overview.json';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 import { getOrbitalSnapshot, MS_PER_DAY } from '../lib/orbitalMechanics';
 
@@ -12,7 +14,9 @@ const utc = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 });
 
-export default function FlightDeck({ target, step, overview, touring, toggleTour }) {
+export default function FlightDeck({ target, fly, step, overview, touring, toggleTour }) {
+  const chooser = useRef(null);
+  const title = target?.name ?? 'Solar System';
   const { initialJulianDate, currentJulianDateRef } = useSimulationClock();
   const [day, setDay] = useState(initialJulianDate);
   useEffect(() => {
@@ -26,7 +30,20 @@ export default function FlightDeck({ target, step, overview, touring, toggleTour
     <section className="flight-deck" aria-label="Immersive navigation">
       <div className="telemetry">
         <small>Simulation · {utc.format(new Date((day - 2440587.5) * MS_PER_DAY))} UTC</small>
-        <h1 aria-live="polite">{target?.name ?? 'Solar System'}</h1>
+        <h1 aria-live="polite" aria-label={title}>
+          <button
+            aria-label="Choose destination"
+            aria-haspopup="dialog"
+            title="Choose destination"
+            onClick={() => {
+              if (touring) toggleTour();
+              chooser.current.showModal();
+            }}
+          >
+            {title}
+            <ChevronDown />
+          </button>
+        </h1>
         <p>
           {orbit ? (
             <>
@@ -45,6 +62,40 @@ export default function FlightDeck({ target, step, overview, touring, toggleTour
             : 'Drag to orbit · Pinch or scroll to zoom'}
         </span>
       </div>
+      <dialog
+        className="destinations"
+        ref={chooser}
+        aria-labelledby="destination-title"
+        onClick={(e) => {
+          if (e.target === chooser.current) chooser.current.close();
+        }}
+      >
+        <div>
+          <header>
+            <h2 id="destination-title">Fly to</h2>
+            <button aria-label="Close destinations" onClick={() => chooser.current.close()}>
+              <X />
+            </button>
+          </header>
+          <nav aria-label="Destinations">
+            {bodies.map((b) => (
+              <button
+                key={b.id}
+                aria-pressed={b === target}
+                onClick={() => {
+                  chooser.current.close();
+                  fly(b);
+                }}
+              >
+                <span className="thumb" data-body={b.name}>
+                  <span style={{ backgroundImage: 'url(' + thumbnails[b.texturePath] + ')' }} />
+                </span>
+                {b.name}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </dialog>
       <div className="flight-actions">
         <button aria-label="Previous world" onClick={() => step(-1)}>
           <ChevronLeft />

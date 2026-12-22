@@ -23,8 +23,9 @@ import {
   X,
 } from 'lucide-react';
 import bodies from './lib/planetsData';
+import overview from './lib/overview.json';
 import Orrery from './Orrery';
-import { defaultView, resetView, zoomBy } from './motion/CameraController';
+import { defaultView, resetView, zoomBy } from './motion/useGestures';
 import SolarSystemProviders from './SolarSystemProviders';
 import { useCameraContext } from './contexts/CameraContext';
 import { useSelectedPlanet } from './contexts/SelectedPlanetContext';
@@ -72,7 +73,7 @@ function Mark({ logo = false }) {
   );
 }
 
-function Explorer() {
+function Explorer({ onReady }) {
   const [selected, select] = useSelectedPlanet();
   const { cameraState, setCameraState } = useCameraContext();
   const details = cameraState === 'DETAIL_VIEW';
@@ -84,18 +85,25 @@ function Explorer() {
   const [touring, setTouring] = useState(false);
   const [clearSky, setClearSky] = useState(false);
   const [flybys, setFlybys] = useState(false);
+  const flybyButton = useRef(null);
   const [rotating, setRotating] = useState(false);
-  const reset = useCallback(() => {
-    resetView(controls);
+  const takeControl = useCallback(() => {
+    setTouring(false);
     setRotating(false);
   }, []);
+  const reset = useCallback(() => {
+    takeControl();
+    resetView(controls);
+  }, [takeControl]);
   const labelsRef = useRef([]);
+  const starNamesRef = useRef(null);
   const dock = useRef();
   const [menu, setMenu] = useState(null);
   const [full, setFull] = useState(false);
   const [options, configure] = useState({
     paths: true,
     names: true,
+    starNames: false,
     showSatellites: false,
     sunlight: false,
   });
@@ -107,7 +115,7 @@ function Explorer() {
   const fly = useCallback((destination) => {
     setTouring(false);
     setTarget(destination);
-    controls.current.zoom = 1;
+    Object.assign(controls.current, { zoom: 1, panX: 0, panY: 0, spin: 0, tilt: 0 });
     setMenu(null);
   }, []);
   const step = useCallback(
@@ -188,7 +196,16 @@ function Explorer() {
       }
       if (e.target.matches('input,select,textarea')) return;
       if (immersive && e.key === 'Escape') switchMode(false);
-      else if (immersive && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+      else if (immersive && ['=', '+', '-'].includes(e.key)) {
+        takeControl();
+        zoomBy(controls, e.key === '-' ? 0.8 : 1.25);
+      } else if (immersive && /^[wasd]$/i.test(e.key)) {
+        takeControl();
+        const key = e.key.toLowerCase();
+        const view = controls.current;
+        if (key === 'a' || key === 'd') view.yaw += key === 'd' ? 0.14 : -0.14;
+        else view.pitch += key === 'w' ? 0.1 : -0.1;
+      } else if (immersive && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
         step(e.key === 'ArrowRight' ? 1 : -1);
       else if (/^[0-8]$/.test(e.key)) pick(bodies[Number(e.key)]);
       else if (['Home', 'h', 'H', 'Escape'].includes(e.key)) pick(null);
@@ -227,6 +244,7 @@ function Explorer() {
     immersive,
     step,
     switchMode,
+    takeControl,
   ]);
 
   return (
@@ -240,18 +258,22 @@ function Explorer() {
       }
     >
       <Orrery
+        onReady={onReady}
         {...options}
         {...{
           body,
           details,
           pick,
           labelsRef,
+          starNamesRef,
           controls,
           reduced,
           rotating,
           immersive,
           target,
           touring,
+          takeControl,
+          obscured: flybys,
         }}
       />
       {!body &&
@@ -270,6 +292,13 @@ function Explorer() {
             {b.name}
           </button>
         ))}
+      {immersive && options.starNames && !clearSky && (
+        <div className="star-names" ref={starNamesRef} aria-hidden="true">
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} />
+          ))}
+        </div>
+      )}
       <header className="mast">
         {immersive ? (
           <button className="exit-flight" onClick={() => switchMode(false)}>
@@ -339,9 +368,11 @@ function Explorer() {
             <section className="popup">
               <h2>View settings</h2>
               {Object.entries({
-                paths: 'Orbit paths in System',
-                names: 'Names in System',
-                showSatellites: 'Moons in Planet',
+                paths: immersive ? 'Orbit paths' : 'Orbit paths in System',
+                names: immersive ? 'World names' : 'Names in System',
+                ...(immersive
+                  ? { starNames: 'Bright star names' }
+                  : { showSatellites: 'Moons in Planet' }),
                 sunlight: 'Light from the Sun',
               }).map(([key, title]) => (
                 <label key={key}>
@@ -354,9 +385,17 @@ function Explorer() {
                 </label>
               ))}
               <SoundCredits body={target ?? body} />
+              {immersive && (
+                <p>
+                  <a className="sky-credit" href="/sky/stars.txt" target="_blank" rel="noreferrer">
+                    Sky credits · NASA SVS and HYG v4.2, David Nash / Astronexus (CC BY-SA 4.0)
+                  </a>
+                </p>
+              )}
               <p>
-                Drag to orbit and pinch to zoom. On the System map, slide two fingers or use Shift +
-                drag to pan.
+                Drag to orbit and pinch to zoom. Slide two fingers or Shift + drag to pan the map.
+                {immersive &&
+                  ' Moving the camera stops the tour. Use W, A, S, D to orbit and + or − to zoom.'}
               </p>
               <p>
                 Sizes and distances are compressed. Enable solar lighting to see the day and night
@@ -384,6 +423,7 @@ function Explorer() {
       {immersive && !clearSky && (
         <FlightDeck
           target={target}
+          fly={fly}
           step={step}
           touring={touring}
           overview={() => {
@@ -399,7 +439,14 @@ function Explorer() {
           }}
         />
       )}
-      {flybys && <Encounters onClose={() => setFlybys(false)} />}
+      {flybys && (
+        <Encounters
+          onClose={() => {
+            setFlybys(false);
+            flybyButton.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       {!body && !immersive && (
         <div className="views" role="group" aria-label="System camera">
           <button
@@ -428,7 +475,12 @@ function Explorer() {
             <Rocket />
             Immersive
           </button>
-          <button className="flybys" onClick={() => setFlybys(true)}>
+          <button
+            ref={flybyButton}
+            className="flybys"
+            aria-haspopup="dialog"
+            onClick={() => setFlybys(true)}
+          >
             <Telescope />
             Earth flybys
           </button>
@@ -436,10 +488,37 @@ function Explorer() {
         </div>
       )}
       <div className="zoom">
-        <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(controls, 1.25)}>
+        {immersive && !reduced && (
+          <button
+            aria-label="Auto orbit"
+            title="Auto orbit"
+            aria-pressed={rotating}
+            onClick={() => {
+              setTouring(false);
+              setRotating(!rotating);
+            }}
+          >
+            <Rotate3D />
+          </button>
+        )}
+        <button
+          aria-label="Zoom in"
+          title="Zoom in"
+          onClick={() => {
+            takeControl();
+            zoomBy(controls, 1.25);
+          }}
+        >
           <Plus />
         </button>
-        <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(controls, 0.8)}>
+        <button
+          aria-label="Zoom out"
+          title="Zoom out"
+          onClick={() => {
+            takeControl();
+            zoomBy(controls, 0.8);
+          }}
+        >
           <Minus />
         </button>
         <button aria-label="Reset camera" title="Reset camera" onClick={reset}>
@@ -456,7 +535,7 @@ function Explorer() {
               onClick={() => pick(b, b === body)}
             >
               <span className="thumb" data-body={b.name}>
-                <span style={{ backgroundImage: 'url(' + b.texturePath + ')' }} />
+                <span style={{ backgroundImage: 'url(' + overview[b.texturePath] + ')' }} />
               </span>
               {b.name}
             </button>
@@ -480,10 +559,10 @@ function Explorer() {
   );
 }
 
-export default function SolarSystem() {
+export default function SolarSystem({ onReady }) {
   return (
     <SolarSystemProviders>
-      <Explorer />
+      <Explorer onReady={onReady} />
     </SolarSystemProviders>
   );
 }

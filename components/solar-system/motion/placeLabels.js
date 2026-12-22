@@ -7,7 +7,42 @@ for (let dx = -80; dx <= 80; dx += 10) {
 }
 offsets.sort(([x, y], [u, v]) => x * x + y * y - u * u - v * v);
 
-function positionName(label, x, y, r, half, cx, cy) {
+const metrics = new WeakMap();
+let observer;
+export function labelBounds(label) {
+  const state = metrics.get(label);
+  return state?.visible ? { x: state.x, y: state.y, half: state.half, height: 12 } : null;
+}
+function measure(label) {
+  if (!label) return null;
+  let state = metrics.get(label);
+  if (state) return state;
+  state = { half: label.offsetWidth / 2, x: Infinity, y: Infinity };
+  metrics.set(label, state);
+  observer ??= new ResizeObserver((entries) => {
+    for (const { target, borderBoxSize } of entries) {
+      const state = metrics.get(target);
+      if (!target.isConnected) observer.unobserve(target);
+      else if (state) state.half = (borderBoxSize?.[0]?.inlineSize || target.offsetWidth) / 2;
+    }
+  });
+  observer.observe(label);
+  return state;
+}
+
+function positionName(label, state, x, y, r, half, cx, cy) {
+  // Skip subpixel churn on a stationary map. Keep the previous valid label
+  // offset during a drag instead of flipping over a planet at every crossing.
+  if (
+    Math.abs(cx - state.x) < 0.24 &&
+    Math.abs(cy - state.y) < 0.24 &&
+    Math.abs(state.ax - x) < 0.24 &&
+    Math.abs(state.ay - y) < 0.24 &&
+    Math.abs(state.r - r) < 0.24 &&
+    state.half === state.width
+  )
+    return;
+  Object.assign(state, { x: cx, y: cy, ax: x, ay: y, r, width: half });
   const dx = x - cx,
     dy = y - cy;
   const edge = Math.min(half / Math.abs(dx), 12 / Math.abs(dy));
@@ -22,7 +57,7 @@ function positionName(label, x, y, r, half, cx, cy) {
 
 // Place the harder-to-fit inner names first. Read layout before updating any styles.
 export function placeLabels(labels, positions, w, h, mobile, close, flight = false) {
-  const widths = labels.map((label) => (label?.offsetWidth ?? 0) / 2);
+  const sizes = labels.map(measure);
   const top = flight
     ? mobile
       ? 121
@@ -43,7 +78,8 @@ export function placeLabels(labels, positions, w, h, mobile, close, flight = fal
   labels.forEach((label, i) => {
     if (!label) return;
     const { x, y, r } = positions[i];
-    const half = widths[i];
+    const state = sizes[i];
+    const half = state.half;
     function tryOffset([dx, dy]) {
       const cx = Math.min(w - half - 6, Math.max(half + 6, x + dx));
       const cy = y + dy;
@@ -61,17 +97,21 @@ export function placeLabels(labels, positions, w, h, mobile, close, flight = fal
       if (positions.some((p) => Math.abs(cx - p.x) < half + p.r + 2 && Math.abs(cy - p.y) < 14 + p.r))
         return false;
       occupied.push({ x: cx, y: cy, half });
-      positionName(label, x, y, r, half, cx, cy);
+      positionName(label, state, x, y, r, half, cx, cy);
       return true;
     }
     const onscreen = close < 0.08 && x >= 0 && x <= w && y >= top && y <= bottom;
     const placed =
       onscreen &&
-      (tryOffset([0, r + 16]) ||
+      ((flight && state.visible && tryOffset([state.x - state.ax, state.y - state.ay])) ||
+        tryOffset([0, r + 16]) ||
         tryOffset([0, -r - 16]) ||
         tryOffset([half + r + 5, 0]) ||
         tryOffset([-half - r - 5, 0]) ||
         offsets.some(tryOffset));
-    label.style.visibility = placed ? 'visible' : 'hidden';
+    if (state.visible !== placed) {
+      label.style.visibility = placed ? 'visible' : 'hidden';
+      state.visible = placed;
+    }
   });
 }

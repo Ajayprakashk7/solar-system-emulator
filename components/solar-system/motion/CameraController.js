@@ -1,99 +1,28 @@
-import { useEffect, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { MathUtils, Vector3 } from 'three';
 import bodies from '../lib/planetsData';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 import { setVisualPlanetPosition } from '../lib/orbitalMechanics';
 import { ringRadius, framePlanet } from '../lib/geometry.mjs';
+import { defaultView, useGestures } from './useGestures';
+import { fitPan } from '../lib/flight.mjs';
 import { placeLabels } from './placeLabels';
 
 export const distances = [0, 2.2, 3.65, 5, 6.6, 9.5, 12.3, 14.9, 17.6];
 export const radii = [0.99, 0.22, 0.32, 0.335, 0.25, 0.78, 0.55, 0.44, 0.43];
-const clamp = MathUtils.clamp;
 const zero = new Vector3();
 const scratch = new Vector3();
 
-export const defaultView = { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0, overhead: 0 };
-
-export function resetView(controls) {
-  Object.assign(controls.current, defaultView);
-}
-
-export function zoomBy(controls, factor) {
-  controls.current.zoom = clamp(controls.current.zoom * factor, 0.37, 4.5);
-}
-
-export function useGestures(controls, system) {
-  const canvas = useThree((state) => state.gl.domElement);
-  useEffect(() => {
-    const pointers = new Map();
-    function pinch() {
-      const [a, b] = pointers.values();
-      return {
-        distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
-        x: (a.clientX + b.clientX) / 2,
-        y: (a.clientY + b.clientY) / 2,
-      };
-    }
-    // Pan in screen coordinates, keeping the world point under the fingers or cursor.
-    function transform(factor, point, dx = 0, dy = 0) {
-      const view = controls.current;
-      const previous = view.zoom;
-      zoomBy(controls, factor);
-      if (!system) return;
-      const ratio = view.zoom / previous;
-      const w = canvas.clientWidth,
-        h = canvas.clientHeight;
-      const x = point.x - w / 2;
-      const y = point.y - h * (w <= 1024 && h >= w ? 0.445 : 0.42);
-      const limit = Math.min(w / 2, h * 0.55) * view.zoom;
-      view.panX = clamp(x + (view.panX - x) * ratio + dx, -limit, limit);
-      view.panY = clamp(y + (view.panY - y) * ratio + dy, -limit, limit);
-    }
-    function start(e) {
-      pointers.set(e.pointerId, e);
-      canvas.setPointerCapture(e.pointerId);
-    }
-    function move(e) {
-      const old = pointers.get(e.pointerId);
-      if (!old) return;
-      const before = pointers.size === 2 && pinch();
-      pointers.set(e.pointerId, e);
-      if (before && before.distance) {
-        const after = pinch();
-        transform(after.distance / before.distance, before, after.x - before.x, after.y - before.y);
-      } else if (pointers.size === 1) {
-        const dx = e.clientX - old.clientX,
-          dy = e.clientY - old.clientY;
-        if (system && e.shiftKey) transform(1, e, dx, dy);
-        else {
-          const view = controls.current;
-          view.yaw += dx * 0.008;
-          view.pitch = clamp(view.pitch + dy * 0.006, -1.54, 1.24);
-        }
-      }
-    }
-    function end(e) {
-      pointers.delete(e.pointerId);
-    }
-    function wheel(e) {
-      e.preventDefault();
-      transform(Math.exp(-e.deltaY * 0.0015), e);
-    }
-    const events = {
-      pointerdown: start,
-      pointermove: move,
-      pointerup: end,
-      pointercancel: end,
-      lostpointercapture: end,
-      wheel,
-    };
-    for (const [name, fn] of Object.entries(events))
-      canvas.addEventListener(name, fn, { passive: false });
-    return () => {
-      for (const [name, fn] of Object.entries(events)) canvas.removeEventListener(name, fn);
-    };
-  }, [canvas, controls, system]);
+export function setGuides(group, amount) {
+  group.visible = amount > 0;
+  if (!group.visible || group.userData.fade === amount) return;
+  group.userData.fade = amount;
+  group.traverse(({ material }) => {
+    if (!material) return;
+    material.userData.fullOpacity ??= material.opacity;
+    material.opacity = material.userData.fullOpacity * amount;
+  });
 }
 
 export function updatePositions(objects, day, focus = null) {
@@ -130,6 +59,8 @@ export default function CameraController({
 
   useFrame(({ camera, size: { width: w, height: h } }, dt) => {
     const state = tracking.current;
+    fitPan(controlsRef.current, state, w, h);
+    objectsRef.current.forEach((obj, i) => obj.scale.setScalar(radii[i]));
     const target = body?.id;
     if (target !== state.id) {
       state.previous = state.id;
@@ -171,7 +102,7 @@ export default function CameraController({
     const zoom = mapZoom * Math.pow(focusZoom / mapZoom, close) * state.zoom;
     worldRef.current.rotation.set(pitch, state.yaw, id === 6 ? -0.155 * close : 0, 'ZXY');
     worldRef.current.updateMatrix();
-    guidesRef.current.visible = close < 0.38;
+    setGuides(guidesRef.current, close < 0.38 ? 1 : 0);
     updatePositions(objectsRef.current, currentJulianDateRef.current, close < 0.4 ? null : id);
     // Pan early while the field is wide, then lock to the moving planet.
     const anchor = objectsRef.current[id]?.position ?? zero;
