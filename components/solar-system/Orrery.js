@@ -125,6 +125,9 @@ function Stage({ body, details, pick, settings, paths, ...props }) {
             <Suspense fallback={null}>
               <Globe
                 body={b}
+                target={body ?? props.target}
+                controls={props.controls}
+                textureQuality={settings.textureQuality}
                 sunlight={props.sunlight}
                 spheres={spheres}
                 objectRef={objectsRef}

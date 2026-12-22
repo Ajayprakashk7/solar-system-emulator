@@ -7,6 +7,7 @@ import { ringRadius } from '../lib/geometry.mjs';
 import { getAxialRotationAngle } from '../lib/orbitalMechanics';
 import overview from '../lib/overview.json';
 import bodies from '../lib/planetsData';
+import { loadMap } from './loadMap';
 import { useSimulationClock } from '../contexts/SimulationClockContext';
 
 const vertex = `
@@ -166,7 +167,16 @@ const surfaces = bodies.map((body) => {
   return { paths, small };
 });
 
-export default function Globe({ body, spheres, objectRef, onPick, sunlight }) {
+export default function Globe({
+  body,
+  target,
+  controls,
+  textureQuality,
+  spheres,
+  objectRef,
+  onPick,
+  sunlight,
+}) {
   const spin = useRef();
   const { currentJulianDateRef } = useSimulationClock();
   // The small maps are bundled with the UI. The first frame is textured
@@ -177,7 +187,7 @@ export default function Globe({ body, spheres, objectRef, onPick, sunlight }) {
   const requested = useRef(null);
   useEffect(
     () => () => {
-      requested.current?.forEach((texture) => texture.dispose());
+      requested.current?.abort();
       requested.current = null;
     },
     [],
@@ -196,16 +206,18 @@ export default function Globe({ body, spheres, objectRef, onPick, sunlight }) {
     if (!group?.visible) return;
     const depth = camera.isPerspectiveCamera ? camera.position.distanceTo(group.position) : 1;
     const pixels = (size.height * camera.projectionMatrix.elements[5] * group.scale.x) / (2 * depth);
-    // Request each larger map only once, as the world comes into view.
-    // Clouds and rings can finish independently of their planet's surface.
-    if (pixels >= 16 && !requested.current) {
-      const loader = new TextureLoader();
-      requested.current = paths.map((path, i) =>
-        loader.load(path, (texture) => {
-          if (requested.current?.[i] !== texture) return;
+    // A transfer can briefly bring unrelated planets past the camera.
+    // Load detail for the destination, or a world enlarged by a map zoom.
+    const inspect = target ? target === body : controls.current.zoom > 1 && pixels >= 16;
+    if (inspect && !requested.current) {
+      const controller = new AbortController();
+      requested.current = controller;
+      const width = textureQuality === '1k' ? 1024 : 2048;
+      paths.forEach((path, i) => {
+        loadMap(path, controller.signal, width, (texture) => {
           setMaps((prior) => prior.map((map, j) => (i === j ? texture : map)));
-        }),
-      );
+        });
+      });
     }
     spin.current.geometry = spheres[pixels < 16 ? 0 : pixels < 65 ? 1 : 2];
     spin.current.rotation.y = getAxialRotationAngle(

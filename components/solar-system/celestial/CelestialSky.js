@@ -6,12 +6,12 @@ import {
   BufferGeometry,
   InterleavedBuffer,
   InterleavedBufferAttribute,
-  TextureLoader,
   Vector3,
 } from 'three';
 import names from '@/public/sky/stars.json';
 import { labelBounds } from '../motion/placeLabels';
 import { ringRadius } from '../lib/geometry.mjs';
+import { loadMap } from './loadMap';
 
 const named = Object.entries(names);
 // Both layers share the J2000 frame. Remove translation so a journey of a
@@ -132,8 +132,7 @@ export default function CelestialSky({ preload, immersive, namesRef, objectsRef,
     if (!needed) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const texture = new TextureLoader().load('/sky/milkyway.webp', (map) => {
-      if (signal.aborted) return;
+    loadMap('/sky/milkyway.webp', signal, 3072, (map) => {
       gl.initTexture(map);
       setGalaxy(map);
     });
@@ -155,7 +154,6 @@ export default function CelestialSky({ preload, immersive, namesRef, objectsRef,
     return () => {
       controller.abort();
       geometry?.dispose();
-      texture.dispose();
     };
   }, [gl, needed]);
   const uniforms = useMemo(() => ({ sky: { value: galaxy } }), [galaxy]);

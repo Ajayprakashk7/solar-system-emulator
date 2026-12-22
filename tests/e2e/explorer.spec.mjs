@@ -181,7 +181,6 @@ test('planets are pickable while the high-resolution images are still loading', 
   page,
   isMobile,
 }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   // Hold the real network requests until after picking the Sun on the canvas.
   // Tapping a text label would also work when the 3D objects are missing.
@@ -197,6 +196,7 @@ test('planets are pickable while the high-resolution images are still loading', 
     const button = (name) => page.getByRole('button', { name, exact: true });
     await button('Pause simulation').click();
     await button('System').click();
+    await expect(button('Earth')).toBeVisible();
     await button('Immersive').click();
     await expect(button('Sun')).toBeVisible();
     await button('View settings').click();
@@ -208,12 +208,18 @@ test('planets are pickable while the high-resolution images are still loading', 
     else await canvas.click({ position });
     await expect(page.locator('.telemetry h1')).toHaveText('Sun');
     await expect.poll(() => pending).toContain('/images/bodies/sun_2k.webp');
+    await button('Exit immersive').click();
+    await button('View settings').click();
+    await page.getByLabel('Names in System').check();
+    await page.keyboard.press('Escape');
+    await expect(button('Earth')).toBeVisible();
     expect(new Set(pending).size).toBe(pending.length);
-    expect(pending).not.toContain('/images/bodies/earth-clouds.webp');
+    const unrelated = pending.filter((url) => !/\/(sun|saturn|saturn_ring_line)_2k\.webp$/.test(url));
+    expect(unrelated).toEqual([]);
   } finally {
     resolve();
   }
-  await expect(page.getByRole('button', { name: 'Flight overview' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Immersive' })).toBeVisible();
 });
 
 test('immersive controls allow direct flights, star names and manual tour takeover', async ({
