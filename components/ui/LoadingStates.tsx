@@ -45,7 +45,7 @@ export const TextureLoader = ({ planetName }: { planetName?: string }) => (
  * Skeleton loader for planet detail panel
  */
 export const PlanetDetailSkeleton = () => (
-  <div className="animate-pulse space-y-6 p-6">
+  <div aria-hidden="true" className="animate-pulse space-y-6 p-6">
     {/* Header skeleton */}
     <div className="space-y-3">
       <div className="h-8 bg-gray-700 rounded w-3/4" />
@@ -105,7 +105,7 @@ export const LoadingSpinner = ({
  * Skeleton for planet menu items
  */
 export const PlanetMenuSkeleton = () => (
-  <div className="space-y-2 p-4">
+  <div aria-hidden="true" className="space-y-2 p-4">
     {[...Array(8)].map((_, i) => (
       <div
         key={i}

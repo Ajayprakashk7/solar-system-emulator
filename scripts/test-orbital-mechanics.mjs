@@ -130,3 +130,12 @@ for (const { name, tilt, displayStats } of bodies) {
 }
 
 console.log('Orbital mechanics regression checks passed.');
+
+{
+  const point = [];
+  const expected = [...setVisualPlanetPosition('Earth', J2000_JULIAN_DATE, 10, point)];
+  setVisualPlanetPosition('Jupiter', J2000_JULIAN_DATE - 365250, 9, point);
+  setVisualPlanetPosition('unknown', J2000_JULIAN_DATE, 7, point);
+  assert.deepEqual(point, [7,0,0]);
+  assert.deepEqual(setVisualPlanetPosition('Earth', J2000_JULIAN_DATE, 10, point), expected);
+}

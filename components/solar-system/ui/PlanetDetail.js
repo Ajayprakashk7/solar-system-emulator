@@ -1,7 +1,7 @@
 // PlanetDetail.js - liquid-glass planet facts and NASA imagery
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useId, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
 import { useSelectedPlanet } from '../contexts/SelectedPlanetContext';
@@ -50,6 +50,7 @@ const PlanetDetail = () => {
   const [nasaImage, setNasaImage] = useState(null);
   const [educationalContent, setEducationalContent] = useState(null);
   const [loadingNASA, setLoadingNASA] = useState(true);
+  const moonPanelId = useId();
   const [showMoons, setShowMoons] = useState(false);
   const [selectedMoon, setSelectedMoon] = useState(null);
   const [moonDetailedInfo, setMoonDetailedInfo] = useState(null);
@@ -369,6 +370,7 @@ const PlanetDetail = () => {
                       type="button"
                       onClick={() => setShowMoons((current) => !current)}
                       aria-expanded={showMoons}
+                      aria-controls={moonPanelId}
                       className="liquid-disclosure"
                     >
                       <span>
@@ -385,7 +387,7 @@ const PlanetDetail = () => {
                       />
                     </button>
 
-                    {showMoons && (
+                    <div id={moonPanelId} hidden={!showMoons}>
                       <div className="mt-3">
                         <div className="liquid-moon-list">
                           {displayedPlanet.moons.map((moon) => (
@@ -447,7 +449,7 @@ const PlanetDetail = () => {
                           </div>
                         )}
                       </div>
-                    )}
+                    </div>
                   </section>
                 )}
 
