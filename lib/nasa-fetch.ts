@@ -41,7 +41,6 @@ export async function fetchNasaResource(
   const retries = options.retries ?? DEFAULT_RETRIES;
   const retryDelayMs = options.retryDelayMs ?? BASE_RETRY_DELAY_MS;
   let lastResponse: Response | null = null;
-  let lastError: unknown = null;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     // Keep the deadline active through body consumption, even after headers arrive.
@@ -61,17 +60,14 @@ export async function fetchNasaResource(
       await response.body?.cancel();
     } catch (error) {
       if (init.signal?.aborted) throw error;
-      lastError = error;
       if (attempt === retries) break;
     }
 
     await sleep(retryDelayFor(lastResponse, attempt, retryDelayMs));
   }
 
-  const message = lastError instanceof Error ? lastError.message : 'NASA upstream request failed';
-
   throw new AppError(
-    `NASA upstream request failed: ${message}`,
+    'NASA upstream request failed',
     ERROR_CODES.API_ERROR,
     502,
     'NASA data is temporarily unavailable. Please try again shortly.',

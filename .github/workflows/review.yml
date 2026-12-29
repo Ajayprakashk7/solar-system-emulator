@@ -1,0 +1,37 @@
+name: Review checks
+on:
+  push:
+    branches: [audit-verify-dec30]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --no-audit --no-fund
+      - run: |
+          npm run lint
+      - run: |
+          npm run typecheck
+      - run: |
+          npm run test:science
+      - run: |
+          npm run build -- --webpack
+      - run: |
+          npm run test:smoke
+      - run: |
+          npx playwright install --with-deps chromium
+      - run: |
+          npm run test:e2e
+      - run: |
+          docker build -t solar-local-check .
