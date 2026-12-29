@@ -369,6 +369,7 @@ const PlanetDetail = () => {
                       type="button"
                       onClick={() => setShowMoons((current) => !current)}
                       aria-expanded={showMoons}
+                      aria-controls="moons-panel"
                       className="liquid-disclosure"
                     >
                       <span>
@@ -386,7 +387,7 @@ const PlanetDetail = () => {
                     </button>
 
                     {showMoons && (
-                      <div className="mt-3">
+                      <div id="moons-panel" className="mt-3">
                         <div className="liquid-moon-list">
                           {displayedPlanet.moons.map((moon) => (
                             <button
